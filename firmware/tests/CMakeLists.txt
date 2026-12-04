@@ -3,6 +3,7 @@ project(orbit_checks LANGUAGES C CXX)
 enable_testing()
 set(sgp4 "${CMAKE_CURRENT_SOURCE_DIR}/../.pio/libdeps/tracker/SparkFun SGP4 Arduino Library/src")
 add_executable(check-tracking tracking.cpp ../src/elements.cpp ../src/orbit_model.cpp
+               ../src/ui/orbit_ui.cpp
                "${sgp4}/sgp4unit.cpp" "${sgp4}/sgp4ext.cpp")
 target_compile_features(check-tracking PRIVATE cxx_std_17)
 target_include_directories(check-tracking PRIVATE ../src "${sgp4}")
