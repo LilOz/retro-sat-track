@@ -51,6 +51,10 @@ Category category(std::string_view name, const CatalogEntry (&entries)[Count]) {
 void loadSampleScene(Scene& scene) {
     scene.observer = "LONDON";
     scene.sourceLabel = "SAMPLE";
+    scene.observerLatitude = 51.5074;
+    scene.observerLongitude = -0.1278;
+    scene.sun = {.95f, -.23f, -.24f};
+    scene.clockReady = true;
     scene.objectCount = 4;
 
     auto& iss = scene.objects[0];

@@ -7,6 +7,7 @@
 
 #include <cerrno>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <optional>
 #include <poll.h>
@@ -75,9 +76,9 @@ private:
 std::optional<orbit::Action> encoderAction(XKeyEvent& key) {
     using orbit::Action;
     switch (XLookupKeysym(&key, 0)) {
-    case XK_Left:
+    case XK_Left: return key.type == KeyPress ? std::optional{Action::viewPrevious} : std::nullopt;
     case XK_Up: return key.type == KeyPress ? std::optional{Action::previous} : std::nullopt;
-    case XK_Right:
+    case XK_Right: return key.type == KeyPress ? std::optional{Action::viewNext} : std::nullopt;
     case XK_Down: return key.type == KeyPress ? std::optional{Action::next} : std::nullopt;
     }
 
@@ -96,6 +97,7 @@ std::optional<orbit::Action> encoderAction(XKeyEvent& key) {
     case XK_space: return Action::push;
     case XK_Escape:
     case XK_BackSpace: return Action::back;
+    case XK_Home: return Action::home;
     case XK_h: return Action::toggleHold;
     case XK_g: return Action::toggleGrid;
     default: return std::nullopt;
@@ -141,7 +143,18 @@ int preview(Display* display, Window window, int screen, Atom close) {
             if (event.type == Expose) expose = true;
         }
 
-        if (draw || drawnTime != nowUtc) {
+        const auto elapsedMs = std::chrono::duration_cast<milliseconds>(elapsed).count();
+        const bool rotation = ui.animate(static_cast<uint32_t>(elapsedMs));
+        if (draw || drawnTime != nowUtc || rotation) {
+            if (const auto* pass = ui.chartPass(scene, nowUtc)) {
+                scene.passTrace.riseUtc = pass->riseUtc;
+                scene.passTrace.durationSeconds = pass->durationSeconds;
+                for (std::size_t i = 0; i < scene.passTrace.points.size(); ++i) {
+                    const float phase = float(i) / (scene.passTrace.points.size() - 1);
+                    scene.passTrace.points[i] = {235.f - phase * 190.f,
+                        10.f + (pass->peakDegrees - 10.f) * std::sin(3.14159265f * phase)};
+                }
+            }
             ui.draw(surface, scene, nowUtc);
             drawnTime = nowUtc;
             draw = false;
@@ -152,8 +165,7 @@ int preview(Display* display, Window window, int screen, Atom close) {
             expose = false;
         }
 
-        const auto elapsedMs = std::chrono::duration_cast<milliseconds>(elapsed).count();
-        const int waitMs = 1000 - static_cast<int>(elapsedMs % 1000);
+        const int waitMs = 100;
         if (poll(&connection, 1, waitMs) < 0 && errno != EINTR) {
             std::perror("ORBIT X11 connection");
             return 1;

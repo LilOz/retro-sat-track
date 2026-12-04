@@ -76,7 +76,7 @@ If upload reports permission denied, check `id -nG` and `ls -l /dev/ttyACM0`. Yo
 
 ## Serial setup and logs
 
-The project configures **115200 baud, 8N1, DTR and RTS low**. Open the monitor, then tap RESET/EN to see startup from the first line. A successful boot reports `MSP3525 480x320 ready`, `Encoder ready`, `Catalogue storage and downloader ready`, and the first-frame time. On a new board, the display shows `NO WIFI`.
+The project configures **115200 baud, 8N1, DTR and RTS low**. Open the monitor, then tap RESET/EN to see startup from the first line. A successful boot reports `MSP3525 480x320 ready`, `VIEW, SELECT, HOLD and GRID inputs ready`, `Catalogue storage and downloader ready`, and the first-frame time. On a new board, the display shows `NO WIFI`.
 
 Type the following into the **serial monitor** and press Enter after each command. Keep local echo off while entering the password. Use a 2.4 GHz network. The observer example is central London at 25 metres above sea level. Substitute your own signed latitude, longitude, and elevation, or skip it for globe-only tracking.
 
@@ -106,7 +106,18 @@ pio device monitor --port COM3 --filter time --filter log2file
 
 ## Tracking and controls
 
-Turn the encoder from the globe or sky chart to open the catalogue. Turn to a group, press to open it, turn to an object, then press to track it. The tracker remembers that object after restart.
+The home page is a slowly rotating Earth. UTC sets the day/night boundary. The observer is an amber ring and the selected satellite's future ground track is solid. Its past ground track is dashed.
+
+| Control | Action |
+| --- | --- |
+| **VIEW encoder** | Turn through Globe, Telemetry, and Next Pass. Press to return to Globe. Press again on Globe to centre the observer. |
+| **SELECT encoder on Globe** | Turn through saved favourites. Press to open the catalogue. Hold for 600 ms to add or remove the current target from your eight favourites. |
+| **SELECT encoder in the catalogue** | Turn to browse, press to open a group or choose an object, and hold to go back. The tracker restores the selected object after restart. |
+| **SELECT encoder on Next Pass** | Turn to choose a pass. Press to cycle List, Sky Compass, and Elevation. Hold from a chart to enter or leave time preview. Turn in preview to scrub, then press to return to the chart. |
+| **HOLD toggle** | Park the globe's camera while UTC and tracking continue. |
+| **GRID toggle** | Show latitude and longitude lines while closed. |
+
+The serial commands `view next`, `view prev`, and `home` mirror VIEW. Commands `next`, `prev`, `push`, and `back` mirror SELECT, including its long press. Commands `grid` and `hold` toggle the display settings until the physical switch changes. Use `inputs` to read the switches and the raw A/B/push levels, or `encoder 2` and `encoder 4` to set both encoders' transitions per detent for the session.
 
 | Catalogue | What you can track |
 | --- | --- |
@@ -114,9 +125,9 @@ Turn the encoder from the globe or sky chart to open the catalogue. Turn to a gr
 | **Bright Stars** | Sirius, Polaris, Vega, Arcturus, Capella, Altair, Deneb and Betelgeuse |
 | **Satellites** | 20 CelesTrak groups, including Stations, Bright Satellites, Recent Launches, Weather, Earth Resources, GPS, Galileo, GLONASS, BeiDou, Iridium NEXT and CubeSats |
 
-**For a sky object**, set the observer over serial once. The sky chart places true north at the top, east at right, the zenith at the centre, and the horizon on the outer ring. A filled marker shows the object's direction above the horizon. A hollow marker on the rim shows its bearing below the horizon. Press for right ascension and declination of date, and distance in kilometres (Moon), astronomical units (Sun and planets), or light-years (stars). Elevations are geometric. Sky tracking needs a valid clock and uses the ephemeris built into the firmware. [Astronomy Engine v2.1.19](https://github.com/cosinekitty/astronomy/tree/v2.1.19/source/c) · [ESA Hipparcos star catalogue](https://cdsarc.cds.unistra.fr/viz-bin/cat/I/239)
+**For a sky object**, set the observer over serial once. Globe shows its local azimuth and elevation, and Telemetry adds right ascension, declination of date, and distance. Elevations are geometric. Sky tracking needs a valid clock and uses the ephemeris built into the firmware. [Astronomy Engine v2.1.19](https://github.com/cosinekitty/astronomy/tree/v2.1.19/source/c) · [ESA Hipparcos star catalogue](https://cdsarc.cds.unistra.fr/viz-bin/cat/I/239)
 
-**For a satellite**, successive presses from the globe open Details and Passes. Hold for 600 ms to go back. Holding on the globe opens rotation mode, where a short press accepts the angle. Serial commands `next`, `prev`, `push`, and `back` mirror the encoder. Use `grid` to toggle the grid and `hold` to freeze the displayed pass clock. `encoder 2` and `encoder 4` adjust transitions per detent for the current session.
+**For a satellite**, Telemetry shows altitude, speed, local look angles, and orbital parameters. Next Pass shows a countdown and the path above 10° elevation. The sky compass has true north at the top and the zenith at its centre. The elevation chart shows height above the horizon throughout the selected pass.
 
 The board streams the selected group's GP CSV into flash and pages the picker through the complete downloaded group. Stations loads by default. Each group becomes eligible for refresh after six hours. A failed transfer leaves the previous catalogue usable and enforces a two-hour cooldown across reboots. UTC, the selected object's position, a 48-point orbit and geometric passes are all calculated or maintained on the board. The pass list covers up to eight passes over the next 48 hours above 10° elevation. `observer off` clears the saved observer. [CelesTrak GP formats](https://celestrak.org/NORAD/documentation/gp-data-formats.php) · [CelesTrak usage policy](https://celestrak.org/usage-policy.php) · [SGP4 library](https://github.com/sparkfun/SparkFun_SGP4_Arduino_Library)
 
@@ -127,10 +138,12 @@ The board streams the selected group's GP CSV into flash and pages the picker th
 | SCK / MOSI (SDI) | GPIO 12 / 11 |
 | LCD_CS / LCD_RS (D/C) / LCD_RST | GPIO 10 / 9 / 14 |
 | MISO (SDO) | Unused by the write-only 4 MHz display bus |
-| Encoder A / B / push | GPIO 4 / 5 / 6, internal pull-ups, common and switch return to GND |
+| VIEW encoder A / B / push | GPIO 4 / 5 / 6 |
+| SELECT encoder A / B / push | GPIO 16 / 17 / 18 |
+| HOLD / GRID toggles | GPIO 7 / 8 |
 | Display VCC / GND | USB-derived 5 V rail / common GND on the tested module |
 
-The firmware uses the panel's tested reset and initialization sequence and landscape rotation. The backlight stays in its working bench configuration. The enclosure drawings also show optional controls. [Assembly](hardware/ASSEMBLY.md) · [Enclosure and print files](hardware/cad/enclosure/)
+The encoder commons and switch returns go to ground. The firmware enables internal pull-ups and treats closed switches as active. The panel uses its tested landscape configuration. [Assembly](hardware/ASSEMBLY.md) · [Enclosure and print files](hardware/cad/enclosure/)
 
 ## Development checks
 
@@ -143,7 +156,7 @@ cmake --build build/check
 ctest --test-dir build/check --output-on-failure
 ```
 
-For the optional sample-data UI preview on Linux or WSLg, install `libx11-dev`, run `cmake -S firmware/preview -B build/preview`, then `cmake --build build/preview` and `./build/preview/orbit-preview`. Arrow keys browse, Enter selects, and Escape goes back.
+For the optional sample-data UI preview on Linux or WSLg, install `libx11-dev`, run `cmake -S firmware/preview -B build/preview`, then `cmake --build build/preview` and `./build/preview/orbit-preview`. Left and Right change pages, Up and Down browse, Enter selects, Escape acts as a long press, and Home returns to Globe. Use H and G for HOLD and GRID.
 
 ## Map data
 

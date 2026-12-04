@@ -91,16 +91,30 @@ bool OrbitModel::update(Object& object, int64_t utc, const Observer& observer) {
     return true;
 }
 
-void OrbitModel::updateOrbit(Object& object, int64_t utc) {
-    // Show the orbit in one Earth-fixed frame, keeping its marker on the curve.
-    const double angle = siderealAngle(utc), period = 86400 / elements_.motion;
+void OrbitModel::updateTrack(Object& object, int64_t utc) {
+    const double period = 86400 / elements_.motion;
     object.orbitCount = 0;
     Vector r, v;
     for (size_t i = 0; i < object.orbit.size(); ++i) {
-        if (!propagate(utc + period * i / object.orbit.size(), r, v)) return;
-        object.orbit[i] = globePoint(earthFixed(r, angle));
+        const double sampleUtc = utc + period * (int(i) - int(pastTrackPoints)) / object.orbit.size();
+        if (!propagate(sampleUtc, r, v)) return;
+        object.orbit[i] = globePoint(earthFixed(r, siderealAngle(sampleUtc)));
     }
     object.orbitCount = object.orbit.size();
+}
+
+bool OrbitModel::tracePass(const Pass& pass, PassTrace& trace) {
+    Vector r, v;
+    for (size_t i = 0; i < trace.points.size(); ++i) {
+        const double utc = pass.riseUtc + double(pass.durationSeconds) * i / (trace.points.size() - 1);
+        if (!propagate(utc, r, v)) return false;
+        double azimuth;
+        const double elevation = lookAngles(earthFixed(r, siderealAngle(utc)), &azimuth);
+        trace.points[i] = {float(azimuth), float(elevation)};
+    }
+    trace.riseUtc = pass.riseUtc;
+    trace.durationSeconds = pass.durationSeconds;
+    return true;
 }
 
 double OrbitModel::elevationAt(int64_t utc) {

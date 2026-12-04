@@ -72,6 +72,7 @@ private:
 };
 
 bool startEncoder();
+void printControlInputs();
 bool readEncoder(orbit::Action& action);
 void setEncoderTransitions(uint8_t transitions);
 

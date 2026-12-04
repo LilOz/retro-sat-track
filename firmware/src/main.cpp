@@ -32,14 +32,16 @@ void retryWifi() {
 void help() {
     Serial.println("wifi <SSID>|<password>  - save a 2.4 GHz network and connect");
     Serial.println("observer <lat> <lon> <meters>  |  observer off");
-    Serial.println("status  help  resume  next  prev  push  back  grid  hold  encoder 2  encoder 4");
+    Serial.println("VIEW: view next / view prev / home. SELECT: next / prev / push / back.");
+    Serial.println("status  inputs  help  resume  grid  hold  encoder 2  encoder 4");
 }
 
 void command(char* buffer) {
     const std::string_view line = buffer;
     constexpr struct { std::string_view word; orbit::Action action; } buttons[] = {
         {"next", orbit::Action::next}, {"prev", orbit::Action::previous}, {"push", orbit::Action::push},
-        {"back", orbit::Action::back}, {"grid", orbit::Action::toggleGrid}, {"hold", orbit::Action::toggleHold}};
+        {"back", orbit::Action::back}, {"grid", orbit::Action::toggleGrid}, {"hold", orbit::Action::toggleHold},
+        {"view next", orbit::Action::viewNext}, {"view prev", orbit::Action::viewPrevious}, {"home", orbit::Action::home}};
     for (const auto& button : buttons) {
         if (line == button.word) {
             tracker.navigate(button.action);
@@ -48,6 +50,8 @@ void command(char* buffer) {
     }
     if (line == "status") {
         tracker.status();
+    } else if (line == "inputs") {
+        orbit::printControlInputs();
     } else if (line == "resume") {
         orbit::resumeCatalog();
         Serial.println("Downloads enabled at the next scheduled check");
@@ -120,7 +124,7 @@ void setup() {
     initMsp3525(display);
     displayReady = display.width() == orbit::width && display.height() == orbit::height && surface.begin();
     Serial.printf("MSP3525 %dx%d %s\n", display.width(), display.height(), displayReady ? "ready" : "failed");
-    Serial.println(orbit::startEncoder() ? "Encoder ready" : "Encoder unavailable");
+    Serial.println(orbit::startEncoder() ? "VIEW, SELECT, HOLD and GRID inputs ready" : "Controls unavailable");
     tracker.begin();
     WiFi.persistent(true);
     WiFi.mode(WIFI_STA);
