@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+project(orbit_preview LANGUAGES CXX)
+find_package(X11 REQUIRED)
+add_executable(orbit-preview desktop.cpp sample_scene.cpp ../src/ui/orbit_ui.cpp)
+target_compile_features(orbit-preview PRIVATE cxx_std_17)
+target_include_directories(orbit-preview PRIVATE ../src/ui)
+target_link_libraries(orbit-preview PRIVATE X11::X11)
+target_compile_options(orbit-preview PRIVATE -Wall -Wextra -Wpedantic)

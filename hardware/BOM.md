@@ -1,8 +1,8 @@
-# Rev F — one-stop AliExpress BOM
+# Parts list
 
-**USB-powered · 3.5-inch landscape · no touch required.** Buy the **MSP3525 no-touch** panel variant and a **44-pin ESP32-S3 N8R8 board with soldered headers**. The MSP3525 documentation currently names **ST7796U**, from the ST7796 family; this is a specific replacement for the earlier generic ST7796S proposal. Do not substitute a parallel Arduino shield, Pi display, bare FPC panel or smaller screen.
+**USB-powered · 3.5-inch landscape · no touch required.** Buy the **MSP3525 no-touch** panel variant and a **44-pin ESP32-S3 N8R8 board with soldered headers**. The MSP3525 documentation currently names **ST7796U**, from the ST7796 family. Do not substitute a parallel Arduino shield, Pi display, bare FPC panel or smaller screen.
 
-**Planning budget: £30–60 excluding filament, shipping and checkout tax adjustments, using an existing USB supply.** The former Adafruit display alone was budgeted at £35–45. Ranges below are per-build allowances, not verified offers; packs/minimum orders can cost more.
+**Planning budget: £30–60 excluding filament, shipping and checkout tax adjustments, using an existing USB supply.** Ranges below are per-build allowances, not verified offers; packs/minimum orders can cost more.
 
 Checked **20 November 2026**. **D = direct candidate listing; S = AliExpress search**, not a verified item. Public AliExpress pages could not be fetched: exact variant price, UK warehouse stock, delivery and VAT at checkout are **unverified for every row**. Confirm dimensions before ordering; no purchases made.
 
@@ -35,4 +35,4 @@ If nothing is on hand, add **£20–36 for two spools**, plus a supply if needed
 
 [Module manufacturer](https://www.ronboe.com/shop/msp3525/) · [listing-linked manual and variant identity](https://manuals.plus/ae/1005005995931721) · [family mechanical drawing](https://manuals.plus/m/b19a9ff6dabe51bb10851c12a399a0ba7ec1a1a8baeee17ada31d1aa02a08ef6.pdf) · [assembly and fit checks](ASSEMBLY.md)
 
-Other researched listings ([Estardyn](https://www.aliexpress.com/item/1005006982336562.html), [alternate ST7796S/U](https://www.aliexpress.com/item/1005007097685824.html)) are **alternatives, not extra purchases or confirmed drop-in fits**. Their multi-SKU entry prices are not a verified 3.5-inch quote. The [Rev E rechargeable BOM](revisions/reve/BOM.md) is separate and excluded from this budget.
+Other researched listings ([Estardyn](https://www.aliexpress.com/item/1005006982336562.html), [alternate ST7796S/U](https://www.aliexpress.com/item/1005007097685824.html)) are **alternatives, not extra purchases or confirmed drop-in fits**. Their multi-SKU entry prices are not a verified 3.5-inch quote.
