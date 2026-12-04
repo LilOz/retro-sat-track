@@ -1,6 +1,6 @@
-# Rev F — assembly and wiring
+# Assembly and wiring
 
-[Shopping list](BOM.md) · [CAD downloads](cad/generated-revf/) · [screen concept](UI-CONCEPT.md) · [firmware status](../firmware/README.md)
+[Shopping list](BOM.md) · [CAD downloads](cad/enclosure/) · [screen concept](UI-CONCEPT.md) · [firmware status](../README.md)
 
 ## Layout and fit
 
@@ -17,28 +17,28 @@ Body **135×175×95 mm**; front Z0–3, rear Z92–95. The full shell and both s
 | ESP32 envelope | X40–102.5/Y20–45.4/Z64–65.6; USB end toward X40 | Candidate clone may differ; support pads must avoid pins/solder and metal must avoid antenna |
 | Rear USB entry | 16×10 opening at X15/Y24; adjacent tie slots | Check moulded C plug/boot; smooth edges, cushion jacket and add tie strain relief |
 
-The source family drawing labels MSP3526 although its dimensional notes include a no-touch stack. XY dimensions agree with the MSP3525 manufacturer listing; the exact delivered board and depth remain **provisional**. This is not an Adafruit mounting pattern. The carrier separates supplier-specific dimensions from the shell; it is not a universal fit guarantee. Reference electronics are simplified envelopes, with cable routes excluded from rigid interference checks.
+The source family drawing labels MSP3526 although its dimensional notes include a no-touch stack. XY dimensions agree with the MSP3525 manufacturer listing; the exact delivered board and depth remain **provisional**. The carrier separates supplier-specific dimensions from the shell; it is not a universal fit guarantee. Reference electronics are simplified envelopes, with cable routes excluded from rigid interference checks.
 
-## Power and planned pin map
+## Power and pin map
 
 **One supply:** USB-A supply → data cable → ESP32 USB-C → board USB-derived 5V pin → display VCC. All grounds common. Confirm the board's 5V pin is the USB-derived rail and the module's rated VCC before connection. The selected module is specified for 5 V; logic uses 3.3 V. Never power the ESP32 from a display regulator output.
 
 | Signal | ESP32 GPIO / connection |
 | --- | --- |
-| SCK / SDI(MOSI) / SDO(MISO) | 12 /11 /13 |
+| SCK / SDI(MOSI) / SDO(MISO) | 12 / 11 / unused by the firmware (write-only SPI) |
 | LCD_CS / LCD_RS (D-C) / LCD_RST | 10 /9 /14 |
 | LED backlight control | Reserve 15; verify control polarity/current against the actual schematic before connecting; leave default-on for first light |
-| Encoder A / B / push | 4 /5 /6; common to GND, firmware pull-ups planned |
+| Encoder A / B / push | 4 /5 /6; rotary common and push-switch return to GND, internal pull-ups enabled by the firmware |
 | B10K pot | Wiper 1; ends 3V3/GND, 100 nF to GND |
 | HOLD / GRID toggles | 7 /8; switch to GND, pull-ups planned |
 | SD_CS | 10 kΩ to ESP32 3V3; card slot unused |
 | Touch pins, battery GPIO2 | Unconnected; no touch or battery service |
 
-No Adafruit IM2 solder-jumper instruction applies here. Avoid boot straps 0/3/45/46, USB 19/20 and flash/PSRAM 26–37. Check the **44-pin** candidate's pin labels, USB connector choice and module memory variant. Use short SPI leads, ideally ≤10 cm, with adjacent grounds. For programming, move the same USB cable from the wall supply to the PC; do not connect another powered USB port at the same time.
+Avoid boot straps 0/3/45/46, USB 19/20 and flash/PSRAM 26–37. Check the **44-pin** candidate's pin labels, USB connector choice and module memory variant. Use short SPI leads, ideally ≤10 cm, with adjacent grounds. For programming, move the same USB cable from the wall supply to the PC; do not connect another powered USB port at the same time.
 
 ## Build
 
-1. **Confirm parts and first light.** Check the exact panel and board drawings, then run the vendor's example for the delivered **ST7796U** variant. The repository's current HX8357D firmware is legacy and will not drive this panel. Verify orientation, active-area alignment, rails and backlight control.
+1. **Confirm parts and first light.** Check the exact panel and board drawings, then flash the tracker using the [firmware guide](../README.md). Verify orientation, active-area alignment, rails and backlight control.
 2. **Print a mounting coupon first.** Check hole pitch, glass clearance, inserts, controls and USB plug. Adjust the replaceable carrier/tray before full printing. P1S starting profile: 0.4 mm nozzle, 0.2 mm layers, four walls, 15% gyroid. Orient/drop each STL to the bed and inspect supports under shell ledges. Print six parts, ivory main enclosure and charcoal internals/bezel.
 3. **Fit inserts before electronics.** Eight M3: four front carrier supports and four shell tray ledges. Four M2.5 in display-carrier bosses. Calibrate 4.4/3.3 mm pilots to actual insert OD. Fit bezel with pegs and small foam-tape strips outside the viewing opening.
 4. **Mount panel and controls.** M2.5×5 +nylon washers secure PCB tabs to the carrier; four M3×6 attach the carrier to the front. Check engagement and glass clearance before tightening. Fit encoder, pot and toggles using their supplied nuts/washers; add the two knobs.
