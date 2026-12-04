@@ -438,17 +438,6 @@ void earth(Surface& out, const Scene& scene, const Selection& selected,
     text(out, 308, 54, scene.favorite ? "FAVOURITE" : "TRACKING", muted);
     text(out, 308, 74, selected.entry.name, pale, nameScale, 468);
     print(out, 308, 103, muted, 1, "NORAD %" PRIu32, selected.entry.norad);
-    if (selected.object) {
-        out.line(308, 150, 325, 150, highlight);
-        text(out, 334, 147, "UPCOMING TRACK", pale);
-        out.line(308, 171, 313, 171, orbitFar);
-        out.line(320, 171, 325, 171, orbitFar);
-        text(out, 334, 168, "PAST TRACK", muted);
-    }
-    if (!scene.observer.empty()) {
-        circle(out, 317, 193, 3, amber);
-        text(out, 334, 190, "OBSERVER", amber);
-    }
     if (scene.clockReady) {
         const auto seconds = now % 86400;
         print(out, 308, 259, green, 2, "%02" PRId64 ":%02" PRId64 " UTC",
@@ -630,11 +619,12 @@ void Ui::resetPass() {
 
 bool Ui::animate(uint32_t nowMs) {
     constexpr uint32_t frameMs = 260;
+    constexpr float degreesPerMs = 360.f / (3 * 60 * 1000);
     const auto elapsed = nowMs - lastAnimation_;
     if (elapsed < frameMs) return false;
     lastAnimation_ = nowMs;
     if (held_) return false;
-    globeLongitude_ = std::fmod(globeLongitude_ + std::min(elapsed, 1000u) * 0.004f, 360.f);
+    globeLongitude_ = std::fmod(globeLongitude_ + std::min(elapsed, 1000u) * degreesPerMs, 360.f);
     return globePage();
 }
 

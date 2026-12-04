@@ -106,7 +106,7 @@ pio device monitor --port COM3 --filter time --filter log2file
 
 ## Tracking and controls
 
-The home page is a slowly rotating Earth. UTC sets the day/night boundary. The observer is an amber ring and the selected satellite's future ground track is solid. Its past ground track is dashed.
+The home page shows Earth turning about once every three minutes. UTC sets the day/night boundary. The observer is an amber ring and the selected satellite's future ground track is solid. Its past ground track is dashed.
 
 | Control | Action |
 | --- | --- |

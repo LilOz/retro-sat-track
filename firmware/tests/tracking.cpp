@@ -50,6 +50,7 @@ int main() {
     orbit::Ui ui;
     using Action = orbit::Action;
     assert(ui.animate(300));
+    assert(std::abs(ui.longitude() - 8.6f) < 0.001f);
     ui.input(Action::holdOn, scene, utc);
     const auto parked = ui.longitude();
     assert(!ui.animate(650) && ui.longitude() == parked);
