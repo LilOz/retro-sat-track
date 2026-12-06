@@ -29,5 +29,7 @@ int main() {
     if (!orbit::observeSky(orbit::skyId(1, 1), utc, london, sky) || sky.name != "POLARIS" ||
         std::abs(sky.elevation - london.latitude) > 1 || sky.distanceUnit != "LY") return 1;
     if (orbit::observeSky(0, utc, {}, sky) || sky.ready || sky.name != "MOON") return 1;
+    const auto sun = orbit::sunDirection(utc);
+    if (std::abs(std::hypot(sun.x, sun.y, sun.z) - 1) > 1e-5 || sun.x > -0.9 || sun.z > -.3) return 1;
     return orbit::observeSky(9999, utc, london, sky) ? 1 : 0;
 }

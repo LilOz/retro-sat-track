@@ -21,12 +21,25 @@ Position samplePosition(float node, float inclination, float phase, float radius
 // The globe uses an Earth-fixed node. The sample RAAN shown in Details is inertial.
 void makeOrbit(Object& object, float node, float phase) {
     const float radius = 1 + object.altitudeKm / 6371;
+    const float altitudeRange = radius * 6371 * object.elements.eccentricity;
+    object.apogeeKm = object.altitudeKm + altitudeRange;
+    object.perigeeKm = object.altitudeKm - altitudeRange;
+    object.apsidesValid = true;
     object.position = samplePosition(node, object.elements.inclinationDegrees, phase, radius);
     object.orbitCount = object.orbit.size();
     for (std::size_t i = 0; i < object.orbitCount; ++i) {
         const float angle = 360.f * i / object.orbitCount;
         object.orbit[i] = samplePosition(node, object.elements.inclinationDegrees, angle, radius);
     }
+    constexpr float siderealDayMinutes = 1436;
+    auto& track = object.groundTrack;
+    for (std::size_t i = 0; i < track.points.size(); ++i) {
+        const float fraction = float(int(i) - int(groundTrackNow)) / (track.points.size() - 1);
+        const float nodeShift = 360 * fraction * object.elements.periodMinutes / siderealDayMinutes;
+        track.points[i] = samplePosition(node - nodeShift, object.elements.inclinationDegrees,
+                                         phase + 360 * fraction, radius);
+    }
+    track.valid = true;
 }
 
 constexpr int64_t utc(int hours, int minutes, int seconds) {
@@ -51,6 +64,10 @@ Category category(std::string_view name, const CatalogEntry (&entries)[Count]) {
 void loadSampleScene(Scene& scene) {
     scene.observer = "LONDON";
     scene.sourceLabel = "SAMPLE";
+    scene.observerLatitude = 51.5074;
+    scene.observerLongitude = -0.1278;
+    scene.sun = {.95f, -.23f, -.24f};
+    scene.clockReady = true;
     scene.objectCount = 4;
 
     auto& iss = scene.objects[0];

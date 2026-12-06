@@ -18,6 +18,8 @@ static_assert(std::size(groups) + skyCategoryCount <= maxCategories);
 
 void Tracker::begin() {
     settings_.begin("orbit-tracker", false);
+    if (settings_.isKey("favourites") && settings_.getBytesLength("favourites") == sizeof favorites_)
+        settings_.getBytes("favourites", favorites_.data(), sizeof favorites_);
     const uint64_t saved = settings_.getULong64("target", 25544);
     if ((saved >> 32) < std::size(groups) ||
         ((saved >> 32) == skyGroup && !skyName(static_cast<uint32_t>(saved)).empty())) {
@@ -27,6 +29,8 @@ void Tracker::begin() {
     if (settings_.isKey("observer") && settings_.getBytesLength("observer") == sizeof observer_)
         settings_.getBytes("observer", &observer_, sizeof observer_);
     scene_.observer = observer_.configured ? "LOCAL" : "";
+    scene_.observerLatitude = observer_.latitude;
+    scene_.observerLongitude = observer_.longitude;
     scene_.categoryCount = skyCategoryCount + std::size(groups);
     populateSkyCatalog(scene_);
     catalogReady_ = startCatalog();
@@ -69,7 +73,9 @@ void Tracker::select(size_t group, const Elements& elements) {
     ui_.selectSatellite(selectedId_);
     scene_.objectCount = 0;
     scene_.objects[0] = {};
-    orbitUtc_ = forecastUtc_ = 0;
+    scene_.passTrace = {};
+    forecastUtc_ = 0;
+    groundUtc_ = 0;
     saveSelection();
     Serial.printf("Selected %s, NORAD %" PRIu32 "%s\n", elements.name, elements.id,
                   selected_ ? "" : " (SGP4 initialization failed)");
@@ -77,9 +83,14 @@ void Tracker::select(size_t group, const Elements& elements) {
     dirty_ = true;
 }
 
+uint64_t Tracker::targetKey() const {
+    return uint64_t(selectedGroup_) << 32 | selectedId_;
+}
+
 void Tracker::saveSelection() {
-    const uint64_t target = uint64_t(selectedGroup_) << 32 | selectedId_;
+    const auto target = targetKey();
     if (settings_.getULong64("target", 0) != target) settings_.putULong64("target", target);
+    scene_.favorite = std::find(favorites_.begin(), favorites_.end(), target) != favorites_.end();
 }
 
 void Tracker::selectSky(size_t id) {
@@ -88,10 +99,70 @@ void Tracker::selectSky(size_t id) {
     selected_ = true;
     scene_.objectCount = 0;
     scene_.sky = {};
+    scene_.passTrace = {};
+    ui_.resetPass();
     scene_.sky.name = skyName(id);
     saveSelection();
     if (validTime_) updateTelemetry();
     dirty_ = true;
+}
+
+bool Tracker::findSatellite(size_t group, uint32_t id, Elements& elements) {
+    const size_t total = scene_.categories[skyCategoryCount + group].totalEntries;
+    for (size_t offset = 0; offset < total; offset += page_.size()) {
+        const auto count = readElements(group, offset, page_.data(), page_.size());
+        if (!count) break;
+        const auto end = page_.begin() + count;
+        const auto match = std::find_if(page_.begin(), end, [id](const Elements& e) { return e.id == id; });
+        if (match != end) {
+            elements = *match;
+            return true;
+        }
+    }
+    return false;
+}
+
+void Tracker::toggleFavorite() {
+    if (!selected_) return;
+    const auto target = targetKey();
+    auto slot = std::find(favorites_.begin(), favorites_.end(), target);
+    const bool removing = slot != favorites_.end();
+    if (!removing) slot = std::find(favorites_.begin(), favorites_.end(), uint64_t{0});
+    if (slot == favorites_.end()) {
+        Serial.println("Favourites full (8 targets)");
+        return;
+    }
+    const auto previous = *slot;
+    *slot = removing ? 0 : target;
+    if (settings_.putBytes("favourites", favorites_.data(), sizeof favorites_) != sizeof favorites_) {
+        *slot = previous;
+        Serial.println("Could not save favourites");
+        return;
+    }
+    scene_.favorite = !removing;
+    Serial.println(removing ? "Favourite removed" : "Favourite saved");
+}
+
+void Tracker::cycleFavorite(bool forward) {
+    const auto current = std::find(favorites_.begin(), favorites_.end(), targetKey());
+    const auto count = favorites_.size();
+    auto index = current == favorites_.end() ? (forward ? count - 1 : 0) : size_t(current - favorites_.begin());
+    for (size_t i = 0; i < count; ++i) {
+        index = (index + (forward ? 1 : count - 1)) % count;
+        const auto target = favorites_[index];
+        if (!target || target == targetKey()) continue;
+        const auto group = target >> 32;
+        const auto id = static_cast<uint32_t>(target);
+        if (group == skyGroup && !skyName(id).empty()) {
+            selectSky(id);
+            return;
+        }
+        Elements elements{};
+        if (group < std::size(groups) && findSatellite(group, id, elements)) {
+            select(group, elements);
+            return;
+        }
+    }
 }
 
 void Tracker::reload(size_t group) {
@@ -102,24 +173,18 @@ void Tracker::reload(size_t group) {
     if (ui_.browsing(browsingGroup, row) && browsingGroup == skyCategoryCount + group)
         loadPage(group, row);
     if (group == selectedGroup_ && category.totalEntries) {
-        Elements first{};
-        for (size_t offset = 0; offset < category.totalEntries; offset += page_.size()) {
-            const auto count = readElements(group, offset, page_.data(), page_.size());
-            if (!count) return;
-            if (!offset) first = page_[0];
-            for (size_t i = 0; i < count; ++i) {
-                if (page_[i].id == selectedId_) {
-                    select(group, page_[i]);
-                    return;
-                }
-            }
-        }
-        select(group, first);
+        Elements elements{};
+        if (findSatellite(group, selectedId_, elements) || readElements(group, 0, &elements, 1))
+            select(group, elements);
     }
     dirty_ = true;
 }
 
 void Tracker::navigate(Action action) {
+    if (ui_.globePage()) {
+        if (action == Action::back) toggleFavorite();
+        if (action == Action::next || action == Action::previous) cycleFavorite(action == Action::next);
+    }
     size_t category, row;
     const bool choosing = ui_.browsing(category, row) && action == Action::push;
     ui_.input(action, scene_, utc_);
@@ -141,6 +206,9 @@ void Tracker::setObserver(const Observer& observer) {
     observer_ = observer;
     settings_.putBytes("observer", &observer_, sizeof observer_);
     scene_.observer = observer.configured ? "LOCAL" : "";
+    scene_.observerLatitude = observer.latitude;
+    scene_.observerLongitude = observer.longitude;
+    scene_.passTrace = {};
     forecastUtc_ = 0;
     if (validTime_ && selected_) updateTelemetry();
     dirty_ = true;
@@ -159,10 +227,6 @@ void Tracker::updateTelemetry() {
         return;
     }
     scene_.objectCount = 1;
-    if (utc_ < orbitUtc_ || utc_ - orbitUtc_ >= 60) {
-        model_.updateOrbit(object, utc_);
-        orbitUtc_ = utc_;
-    }
     if (utc_ < forecastUtc_ || utc_ - forecastUtc_ >= 1800) {
         model_.startForecast(object, utc_, observer_);
         forecastUtc_ = utc_;
@@ -170,6 +234,24 @@ void Tracker::updateTelemetry() {
     scene_.passPredictionsAvailable = !model_.forecasting() || object.passCount;
     const bool old = std::abs(utc_ - model_.elements().epoch) > 7 * 86400;
     setLabel(old ? "OLD GP" : connected_ ? "LIVE" : "CACHED");
+}
+
+void Tracker::updatePassTrace() {
+    const auto* pass = ui_.chartPass(scene_, utc_);
+    if (!pass || !observer_.configured) return;
+    if (scene_.passTrace.riseUtc == pass->riseUtc &&
+        scene_.passTrace.durationSeconds == pass->durationSeconds) return;
+    if (model_.tracePass(*pass, scene_.passTrace)) dirty_ = true;
+}
+
+void Tracker::updateGroundTrack() {
+    if (!ui_.showingGround() || !ui_.globePage() || !scene_.objectCount) return;
+    constexpr int64_t refreshSeconds = 10;
+    if (utc_ >= groundUtc_ && utc_ - groundUtc_ < refreshSeconds) return;
+    auto& track = scene_.objects[0].groundTrack;
+    model_.sampleGroundTrack(track, utc_);
+    groundUtc_ = utc_;
+    dirty_ = true;
 }
 
 void Tracker::setLabel(std::string_view label) {
@@ -188,6 +270,7 @@ bool Tracker::tick() {
     if (clockReady && !validTime_) Serial.println("UTC clock ready");
     connected_ = connected;
     validTime_ = clockReady;
+    scene_.clockReady = clockReady;
 
     size_t group, row;
     while (catalogChanged(group)) reload(group);
@@ -195,6 +278,7 @@ bool Tracker::tick() {
     group = selectedGroup_;
     if (ui_.browsing(category, row)) group = category < skyCategoryCount ? skyGroup : category - skyCategoryCount;
     const uint32_t ms = millis();
+    if (ui_.animate(ms, scene_.objectCount > 0)) dirty_ = true;
     if (group < std::size(groups) && catalogReady_ && connected_ && validTime_ &&
         (changed || group != requestedGroup_ || ms - lastRequest_ >= 60000)) {
         requestCatalog(group);
@@ -209,6 +293,11 @@ bool Tracker::tick() {
 
     if (validTime_ && (utc_ != now || changed)) {
         utc_ = now;
+        if (utc_ < sunUtc_ || utc_ - sunUtc_ >= 60) {
+            scene_.sun = sunDirection(utc_);
+            sunUtc_ = utc_;
+        }
+        dirty_ = true;
         if (selected_) {
             updateTelemetry();
             dirty_ = true;
@@ -218,6 +307,8 @@ bool Tracker::tick() {
         scene_.passPredictionsAvailable = !model_.forecasting() || scene_.objects[0].passCount;
         dirty_ = true;
     }
+    updatePassTrace();
+    updateGroundTrack();
     const bool draw = dirty_;
     dirty_ = false;
     return draw;
@@ -228,6 +319,13 @@ void Tracker::status() const {
     Serial.printf("Tracker %.*s | Wi-Fi %s | UTC %" PRId64 " | heap %u | observer %s\n",
         int(scene_.sourceLabel.size()), scene_.sourceLabel.data(), connected_ ? "connected" : "offline",
         utc_, ESP.getFreeHeap(), observer_.configured ? "set" : "unset");
+    const auto* pass = ui_.chartPass(scene_, utc_);
+    const bool traceReady = pass && scene_.passTrace.riseUtc == pass->riseUtc &&
+                            scene_.passTrace.durationSeconds == pass->durationSeconds;
+    const auto centre = ui_.globeCentre(scene_);
+    Serial.printf("UI %s | globe lat %.2f lon %.2f | ROTATE %s | PATH %s | chart %s\n",
+                  ui_.pageName(), centre.latitude, centre.longitude,
+                  ui_.rotating() ? "on" : "off", ui_.showingGround() ? "GROUND" : "ORBIT", traceReady ? "ready" : "-");
     if (!scene_.sky.name.empty()) {
         const auto& sky = scene_.sky;
         Serial.printf("Sky %.*s", int(sky.name.size()), sky.name.data());
@@ -239,6 +337,15 @@ void Tracker::status() const {
         Serial.printf("NORAD %" PRIu32 " %.*s | %.1f km | %.3f km/s | %u passes\n",
             obj.norad, int(obj.name.size()), obj.name.data(), obj.altitudeKm, obj.speedKmPerSecond,
             unsigned(obj.passCount));
+        const auto direction = globeDirection(obj.position);
+        Serial.printf("Satellite direction lat %.2f lon %.2f\n", direction.latitude, direction.longitude);
+        if (ui_.showingGround() && obj.groundTrack.valid) {
+            const auto from = globeDirection(obj.groundTrack.points.front());
+            const auto to = globeDirection(obj.groundTrack.points.back());
+            Serial.printf("Ground track | start %.2f %.2f | end %.2f %.2f\n",
+                          from.latitude, from.longitude, to.latitude, to.longitude);
+        }
+        if (obj.apsidesValid) Serial.printf("APOGEE %.1f km | PERIGEE %.1f km\n", obj.apogeeKm, obj.perigeeKm);
     }
 }
 } // namespace orbit

@@ -11,6 +11,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install platformio==6.2.0
-      - run: pio run -d firmware
+      - run: pio run -d firmware -e tracker -e tracker-usb
       - run: cmake -S firmware/tests -B build/check && cmake --build build/check
       - run: ctest --test-dir build/check --output-on-failure
