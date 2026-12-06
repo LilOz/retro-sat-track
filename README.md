@@ -1,6 +1,6 @@
-# ORBIT satellite and sky tracker
+# ORBIT satellite tracker
 
-ORBIT tracks artificial satellites, the Sun, Moon, planets and bright stars on an ESP32-S3 with a 480×320 MSP3525/ST7796U display and a push encoder. The board downloads satellite elements directly from CelesTrak over verified HTTPS, synchronizes UTC via NTP, and calculates satellite passes and sky directions locally. After setup, a USB power supply is sufficient.
+ORBIT tracks artificial satellites on an ESP32-S3 with a 480×320 MSP3525/ST7796U display and two push encoders. The board downloads satellite elements directly from CelesTrak over verified HTTPS, synchronizes UTC via NTP, and calculates satellite positions and passes locally. After setup, a USB power supply is sufficient.
 
 ## Windows setup
 
@@ -78,7 +78,7 @@ If upload reports permission denied, check `id -nG` and `ls -l /dev/ttyACM0`. Yo
 
 ## Serial setup and logs
 
-The project configures **115200 baud, 8N1, DTR and RTS low**. Open the monitor, then tap RESET/EN to see startup from the first line. A successful boot reports `MSP3525 480x320 ready`, `VIEW, SELECT and ORBIT / GROUND inputs ready`, `Catalogue storage and downloader ready`, and the first-frame time. On a new board, the display shows `NO WIFI`.
+The project configures **115200 baud, 8N1, DTR and RTS low**. Open the monitor, then tap RESET/EN to see startup from the first line. A successful boot reports `MSP3525 480x320 ready`, `VIEW, SELECT and ZOOM inputs ready`, `Catalogue storage and downloader ready`, and the first-frame time. On a new board, the display shows `NO WIFI`.
 
 Type the following into the **serial monitor** and press Enter after each command. Keep local echo off while entering the password. Use a 2.4 GHz network. The observer example is central London at 25 metres above sea level. Substitute your own signed latitude, longitude, and elevation, or skip it for globe-only tracking.
 
@@ -116,20 +116,14 @@ The home page shows Earth with its latitude and longitude grid always on. UTC se
 | **SELECT encoder on Globe** | Turn through saved favourites. Press to open the catalogue. Hold for 600 ms to add or remove the current target from your eight favourites. |
 | **SELECT encoder in the catalogue** | Turn to browse, press to open a group or choose an object, and hold to go back. The tracker restores the selected object after restart. |
 | **SELECT encoder on Next Pass** | Turn to choose a pass. Press to cycle List, Sky Compass, and Elevation. Hold from a chart to enter or leave time preview. Turn in preview to scrub, then press to return to the chart. |
-| **ORBIT / GROUND toggle** | ORBIT shows the closed orbital loop with a dim far side. GROUND shows where the satellite passes over the rotating Earth, from half an orbit ago to half an orbit ahead. The trail is dashed behind the satellite and solid ahead. The track is open because Earth turns during the orbit. |
+| **ZOOM toggle** | Both positions show the closed orbital path with a dim far side. CLOSE keeps the large globe and shows the orbit on its surface. WIDE uses the same scale for Earth, the orbit and the satellite marker. It fits the full orbit so you can see how the altitude varies between perigee and apogee. |
 | **POWER toggle** | Opens or closes the shared 5 V supply to the ESP32 and TFT. See the [power wiring guide](hardware/ASSEMBLY.md#power-toggle). |
 
-The serial commands `view next`, `view prev`, `view press`, and `home` mirror VIEW, including its long press. Commands `next`, `prev`, `push`, and `back` mirror SELECT. Use `rotate on` and `rotate off` to set the camera directly, or `path orbit` and `path ground` to override the path display until the physical toggle moves. Use `inputs` to read the toggle and raw encoder levels. `encoder 2` and `encoder 4` set both encoders' transitions per detent for the session.
+The serial commands `view next`, `view prev`, `view press`, and `home` mirror VIEW, including its long press. Commands `next`, `prev`, `push`, and `back` mirror SELECT. Use `rotate on` and `rotate off` to set the camera directly, or `zoom close` and `zoom wide` to set the globe zoom until the physical toggle moves. Use `inputs` to read the toggle and raw encoder levels. `encoder 2` and `encoder 4` set both encoders' transitions per detent for the session.
 
-| Catalogue | What you can track |
-| --- | --- |
-| **Solar System** | Moon, Sun, Mercury, Venus, Mars, Jupiter, Saturn, Uranus and Neptune |
-| **Bright Stars** | Sirius, Polaris, Vega, Arcturus, Capella, Altair, Deneb and Betelgeuse |
-| **Satellites** | 20 CelesTrak groups, including Stations, Bright Satellites, Recent Launches, Weather, Earth Resources, GPS, Galileo, GLONASS, BeiDou, Iridium NEXT and CubeSats |
+The catalogue contains 20 CelesTrak satellite groups, including Stations, Bright Satellites, Recent Launches, Weather, Earth Resources, GPS, Galileo, GLONASS, BeiDou, Iridium NEXT and CubeSats.
 
-**For a sky object**, set the observer over serial once. Globe shows its local azimuth and elevation, and Telemetry adds right ascension, declination of date, and distance. Elevations are geometric. Sky tracking needs a valid clock and uses the ephemeris built into the firmware. [Astronomy Engine v2.1.19](https://github.com/cosinekitty/astronomy/tree/v2.1.19/source/c) · [ESA Hipparcos star catalogue](https://cdsarc.cds.unistra.fr/viz-bin/cat/I/239)
-
-**For a satellite**, Telemetry shows altitude, speed, local look angles, and orbital parameters. Next Pass shows a countdown and the path above 10° elevation. The sky compass has true north at the top and the zenith at its centre. The elevation chart shows height above the horizon throughout the selected pass.
+Telemetry shows altitude, speed, local look angles, and orbital parameters. Next Pass shows a countdown and the path above 10° elevation. The sky compass has true north at the top and the zenith at its centre. The elevation chart shows height above the horizon throughout the selected pass.
 
 The board streams the selected group's GP CSV into flash and pages the picker through the complete downloaded group. Stations loads by default. Each group becomes eligible for refresh after six hours. A failed transfer leaves the previous catalogue usable and enforces a two-hour cooldown across reboots. UTC, the selected object's position, a 48-point orbit and geometric passes are all calculated or maintained on the board. The pass list covers up to eight passes over the next 48 hours above 10° elevation. `observer off` clears the saved observer. [CelesTrak GP formats](https://celestrak.org/NORAD/documentation/gp-data-formats.php) · [CelesTrak usage policy](https://celestrak.org/usage-policy.php) · [SGP4 library](https://github.com/sparkfun/SparkFun_SGP4_Arduino_Library)
 
@@ -142,11 +136,11 @@ The board streams the selected group's GP CSV into flash and pages the picker th
 | MISO (SDO) | Unused by the write-only 12 MHz display bus |
 | VIEW encoder A / B / push | GPIO 4 / 5 / 6 |
 | SELECT encoder A / B / push | GPIO 16 / 17 / 18 |
-| ORBIT / GROUND toggle | GPIO 7, switch to GND |
+| ZOOM toggle | GPIO 7, switch to GND |
 | POWER toggle | In series with the single 5 V supply, upstream of the ESP32 and TFT |
 | Display VCC / GND | USB-derived 5 V rail / common GND on the tested module |
 
-The encoder commons, encoder push returns, and ORBIT / GROUND return go to ground. The firmware enables internal pull-ups and selects GROUND when the switch is closed. [Assembly](hardware/ASSEMBLY.md) · [Enclosure and print files](hardware/cad/enclosure/)
+The encoder commons, encoder push returns, and ZOOM return go to ground. The firmware enables internal pull-ups and selects WIDE when the switch is closed and CLOSE when open. [Assembly](hardware/ASSEMBLY.md) · [Enclosure and print files](hardware/cad/enclosure/)
 
 ## Development checks
 
@@ -159,7 +153,7 @@ cmake --build build/check
 ctest --test-dir build/check --output-on-failure
 ```
 
-For the optional sample-data UI preview on Linux or WSLg, install `libx11-dev`, run `cmake -S firmware/preview -B build/preview`, then `cmake --build build/preview` and `./build/preview/orbit-preview`. Left and Right change pages, Up and Down browse, Enter selects, Escape simulates holding SELECT, and Home simulates pressing VIEW. Use R to switch the camera and T to switch the path display.
+For the optional sample-data UI preview on Linux or WSLg, install `libx11-dev`, run `cmake -S firmware/preview -B build/preview`, then `cmake --build build/preview` and `./build/preview/orbit-preview`. Left and Right change pages, Up and Down browse, Enter selects, Escape simulates holding SELECT, and Home simulates pressing VIEW. Use R to switch the camera and T to switch the zoom.
 
 ## Map data
 

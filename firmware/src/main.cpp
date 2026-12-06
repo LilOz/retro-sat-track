@@ -33,7 +33,7 @@ void help() {
     Serial.println("wifi <SSID>|<password>  - save a 2.4 GHz network and connect");
     Serial.println("observer <lat> <lon> <meters>  |  observer off");
     Serial.println("VIEW: view next / view prev / view press / home. SELECT: next / prev / push / back.");
-    Serial.println("status  inputs  rotate on  rotate off  path orbit  path ground  help  resume  encoder 2  encoder 4");
+    Serial.println("status  inputs  rotate on  rotate off  zoom close  zoom wide  help  resume  encoder 2  encoder 4");
 }
 
 void command(char* buffer) {
@@ -41,7 +41,7 @@ void command(char* buffer) {
     constexpr struct { std::string_view word; orbit::Action action; } buttons[] = {
         {"next", orbit::Action::next}, {"prev", orbit::Action::previous}, {"push", orbit::Action::push},
         {"back", orbit::Action::back}, {"rotate on", orbit::Action::rotateOn}, {"rotate off", orbit::Action::rotateOff},
-        {"path orbit", orbit::Action::showOrbit}, {"path ground", orbit::Action::showGround},
+        {"zoom close", orbit::Action::zoomClose}, {"zoom wide", orbit::Action::zoomWide},
         {"view next", orbit::Action::viewNext}, {"view prev", orbit::Action::viewPrevious},
         {"view press", orbit::Action::viewPush}, {"home", orbit::Action::home}};
     for (const auto& button : buttons) {
@@ -126,7 +126,7 @@ void setup() {
     initMsp3525(display);
     displayReady = display.width() == orbit::width && display.height() == orbit::height && surface.begin();
     Serial.printf("MSP3525 %dx%d %s\n", display.width(), display.height(), displayReady ? "ready" : "failed");
-    Serial.println(orbit::startEncoder() ? "VIEW, SELECT and ORBIT / GROUND inputs ready" : "Controls unavailable");
+    Serial.println(orbit::startEncoder() ? "VIEW, SELECT and ZOOM inputs ready" : "Controls unavailable");
     tracker.begin();
     WiFi.persistent(true);
     WiFi.mode(WIFI_STA);

@@ -99,7 +99,7 @@ std::optional<orbit::Action> encoderAction(XKeyEvent& key, const orbit::Ui& ui) 
     case XK_BackSpace: return Action::back;
     case XK_Home: return Action::viewPush;
     case XK_r: return ui.rotating() ? Action::rotateOff : Action::rotateOn;
-    case XK_t: return ui.showingGround() ? Action::showOrbit : Action::showGround;
+    case XK_t: return ui.wideZoom() ? Action::zoomClose : Action::zoomWide;
     default: return std::nullopt;
     }
 }

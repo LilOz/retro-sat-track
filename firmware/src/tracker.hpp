@@ -19,14 +19,12 @@ private:
     void loadPage(size_t group, size_t row);
     void reload(size_t group);
     void select(size_t group, const Elements& elements);
-    void selectSky(size_t id);
     void saveSelection();
     uint64_t targetKey() const;
     void toggleFavorite();
     void cycleFavorite(bool forward);
     bool findSatellite(size_t group, uint32_t id, Elements& elements);
     void updateTelemetry();
-    void updateGroundTrack();
     void updatePassTrace();
     void setLabel(std::string_view label);
 
@@ -41,7 +39,7 @@ private:
     std::array<Elements, maxEntriesPerCategory> page_{};
     size_t selectedGroup_{};
     uint32_t selectedId_{25544};
-    int64_t utc_{}, forecastUtc_{}, sunUtc_{}, groundUtc_{};
+    int64_t utc_{}, forecastUtc_{}, sunUtc_{};
     uint32_t lastRequest_{};
     size_t requestedGroup_{std::size(groups)};
     bool selected_{}, connected_{}, validTime_{}, catalogReady_{}, dirty_{true};

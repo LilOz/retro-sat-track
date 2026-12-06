@@ -34,7 +34,7 @@ constexpr Color satelliteBeacon = rgb(120, 248, 255);
 constexpr float radians = 0.01745329252f;
 constexpr int globeX = 144;
 constexpr int globeY = 166;
-constexpr int globeRadius = 122;
+constexpr int closeRadius = 122;
 
 using Glyph = std::array<uint8_t, 5>;
 
@@ -136,17 +136,39 @@ Position unit(Position p) {
 
 class GlobeProjection {
 public:
-    explicit GlobeProjection(GlobeCentre centre)
-        : toward_(geographic(centre.latitude, centre.longitude)),
+    GlobeProjection(GlobeCentre centre, const Object* selected, bool wide)
+        : scale_(wide ? wideScale(selected) : closeRadius), wide_(wide),
+          toward_(geographic(centre.latitude, centre.longitude)),
           east_(geographic(0, centre.longitude + 90)),
           north_(geographic(centre.latitude + 90, centre.longitude)) {}
 
     Projected project(Position position) const {
-        return {globeX + globeRadius * dot(east_, position),
-                globeY - globeRadius * dot(north_, position), dot(toward_, position)};
+        return {globeX + scale_ * dot(east_, position),
+                globeY - scale_ * dot(north_, position), dot(toward_, position)};
     }
 
+    Projected satellite(Position position) const {
+        return project(wide_ ? position : unit(position));
+    }
+
+    int earthRadius() const { return std::max(1L, std::lround(scale_)); }
+
 private:
+    static float wideScale(const Object* selected) {
+        constexpr float maxEarthRadius = 80;
+        if (!selected) return maxEarthRadius;
+        // Use 3D distances so the scale stays steady as the camera turns.
+        float extentSquared = std::max(1.f, dot(selected->position, selected->position));
+        const auto count = std::min(selected->orbitCount, selected->orbit.size());
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto point = selected->orbit[i];
+            extentSquared = std::max(extentSquared, dot(point, point));
+        }
+        return std::min(maxEarthRadius, closeRadius / std::sqrt(extentSquared));
+    }
+
+    float scale_;
+    bool wide_;
     Position toward_;
     Position east_;
     Position north_;
@@ -189,6 +211,7 @@ void circle(Surface& out, int x, int y, int radius, Color color, bool filled = f
 
 void shadeGlobe(Surface& out, const GlobeProjection& projection, Position sun) {
     if (dot(sun, sun) < 0.5f) return;
+    const int globeRadius = projection.earthRadius();
     const auto lighting = projection.project(sun);
     const float sx = (lighting.x - globeX) / globeRadius;
     const float sy = (lighting.y - globeY) / globeRadius;
@@ -253,7 +276,7 @@ void drawOrbit(Surface& out, const Object& object, const GlobeProjection& projec
     if (count < 2) return;
     std::array<Projected, maxOrbitPoints> path{};
     for (std::size_t i = 0; i < count; ++i)
-        path[i] = projection.project(unit(object.orbit[i]));
+        path[i] = projection.satellite(object.orbit[i]);
 
     // Draw the far side first so a crossing stays readable. The last point
     // explicitly joins the first in both the far and near clipping passes.
@@ -269,23 +292,6 @@ void drawOrbit(Surface& out, const Object& object, const GlobeProjection& projec
             }
             last = point;
         }
-    }
-}
-
-void drawGroundTrack(Surface& out, const Object& object, const GlobeProjection& projection) {
-    const auto& track = object.groundTrack;
-    if (!track.valid) return;
-    auto last = projection.project(unit(track.points.front()));
-    for (std::size_t i = 1; i < track.points.size(); ++i) {
-        const auto point = projection.project(unit(i == groundTrackNow ? object.position : track.points[i]));
-        if (i <= groundTrackNow) {
-            const Projected dash{(last.x + point.x) / 2, (last.y + point.y) / 2,
-                                 (last.depth + point.depth) / 2};
-            frontSegment(out, last, dash, orbitFar);
-        } else {
-            frontSegment(out, last, point, highlight);
-        }
-        last = point;
     }
 }
 
@@ -398,21 +404,20 @@ std::size_t wrapped(std::size_t index, std::size_t count, bool forward) {
 }
 
 void globe(Surface& out, const Scene& scene, const Object* selected,
-           GlobeCentre centre, int64_t utc, int pulseRadius, bool ground) {
-    const GlobeProjection projection(centre);
+           GlobeCentre centre, int64_t utc, int pulseRadius, bool wide) {
+    const GlobeProjection projection(centre, selected, wide);
+    const int globeRadius = projection.earthRadius();
     circle(out, globeX, globeY, globeRadius, ocean, true);
     shadeGlobe(out, projection, scene.sun);
     graticule(out, projection);
     drawCoasts(out, projection, scene.sun);
     circle(out, globeX, globeY, globeRadius, coast);
-    if (selected) {
-        if (ground) drawGroundTrack(out, *selected, projection);
-        else drawOrbit(out, *selected, projection);
-    }
+    if (selected) drawOrbit(out, *selected, projection);
     for (std::size_t i = 0; i < objectCount(scene); ++i) {
         const auto& object = scene.objects[i];
         if (&object == selected) continue;
-        const auto mark = projection.project(unit(object.position));
+        const auto mark = projection.satellite(object.position);
+        if (wide && std::hypot(mark.x - globeX, mark.y - globeY) > closeRadius) continue;
         if (mark.depth >= 0) out.fillRect(std::lround(mark.x) - 2, std::lround(mark.y) - 2, 5, 5, green);
     }
     if (!scene.observer.empty()) {
@@ -432,11 +437,12 @@ void globe(Surface& out, const Scene& scene, const Object* selected,
         }
     }
     if (!selected) return;
-    const auto mark = projection.project(unit(selected->position));
-    if (mark.depth >= 0) {
+    const auto mark = projection.satellite(selected->position);
+    if (wide || mark.depth >= 0) {
+        const auto ringColor = mark.depth >= 0 ? satelliteBeacon : muted;
         const int x = std::lround(mark.x), y = std::lround(mark.y);
         circle(out, x, y, pulseRadius + 1, background);
-        circle(out, x, y, pulseRadius, satelliteBeacon);
+        circle(out, x, y, pulseRadius, ringColor);
         circle(out, x, y, 4, background, true);
         circle(out, x, y, 2, satelliteBeacon, true);
     } else {
@@ -452,8 +458,8 @@ void globe(Surface& out, const Scene& scene, const Object* selected,
 }
 
 void earth(Surface& out, const Scene& scene, const Selection& selected,
-           GlobeCentre centre, int64_t now, int pulseRadius, bool ground) {
-    globe(out, scene, selected.object, centre, now, pulseRadius, ground);
+           GlobeCentre centre, int64_t now, int pulseRadius, bool wide) {
+    globe(out, scene, selected.object, centre, now, pulseRadius, wide);
     out.fillRect(294, 43, 1, 248, rules);
     if (selected.entry.norad == 0) {
         text(out, 308, 73, "NO OBJECTS", pale, 2);
@@ -637,27 +643,6 @@ void passPage(Surface& out, const Scene& scene, const Object& object, std::size_
     }
 }
 
-void skyReadout(Surface& out, const Scene& scene, bool detailsPage) {
-    const auto& sky = scene.sky;
-    const int x = detailsPage ? 16 : 308;
-    text(out, x, 52, sky.name, pale, sky.name.size() <= 8 ? 3 : 2, 468);
-    if (!sky.ready) {
-        text(out, x, 103, scene.observer.empty() ? "SET OBSERVER" :
-             scene.sourceLabel == "SKY ERR" ? "UNAVAILABLE" : "WAITING FOR UTC", muted);
-        return;
-    }
-    text(out, x, 101, "AZIMUTH", muted);
-    print(out, x, 120, pale, 2, "%.1f^", sky.azimuth);
-    text(out, x, 162, "ELEVATION", muted);
-    print(out, x, 181, pale, 2, "%.1f^", sky.elevation);
-    text(out, x, 235, sky.elevation >= 0 ? "ABOVE HORIZON" : "BELOW HORIZON", green);
-    if (!detailsPage) return;
-    text(out, 242, 101, "RIGHT ASCENSION / DECLINATION", muted);
-    print(out, 242, 120, pale, 2, "%.3f H / %.2f^", sky.rightAscensionHours, sky.declination);
-    text(out, 242, 162, "DISTANCE FROM OBSERVER", muted);
-    print(out, 242, 181, pale, 2, "%.3f %.*s", sky.distance, int(sky.distanceUnit.size()), sky.distanceUnit.data());
-}
-
 } // namespace
 
 void Ui::resetPass() {
@@ -672,10 +657,8 @@ GlobeCentre globeDirection(Position position) {
 
 GlobeCentre Ui::globeCentre(const Scene& scene) const {
     if (rotating_) return rotationCentre_;
-    if (scene.sky.name.empty()) {
-        const auto selected = selectedObject(scene, selectedNorad_);
-        if (selected.object) return globeDirection(selected.object->position);
-    }
+    const auto selected = selectedObject(scene, selectedNorad_);
+    if (selected.object) return globeDirection(selected.object->position);
     if (!scene.observer.empty()) return {float(scene.observerLatitude), float(scene.observerLongitude)};
     return rotationCentre_;
 }
@@ -696,7 +679,7 @@ bool Ui::animate(uint32_t nowMs, bool pulseMarker) {
 }
 
 const Pass* Ui::chartPass(const Scene& scene, int64_t nowUtc) const {
-    if (view_ != View::passes || catalogue_ != Catalogue::closed || !chart_ || !scene.sky.name.empty()) return nullptr;
+    if (view_ != View::passes || catalogue_ != Catalogue::closed || !chart_) return nullptr;
     const auto selected = selectedObject(scene, selectedNorad_);
     if (!selected.object) return nullptr;
     const auto& object = *selected.object;
@@ -748,8 +731,8 @@ void Ui::input(Action action, const Scene& scene, int64_t nowUtc) {
         break;
     case Action::rotateOn: setRotation(true, scene); break;
     case Action::rotateOff: setRotation(false, scene); break;
-    case Action::showOrbit: showingGround_ = false; break;
-    case Action::showGround: showingGround_ = true; break;
+    case Action::zoomClose: wideZoom_ = false; break;
+    case Action::zoomWide: wideZoom_ = true; break;
     }
 }
 
@@ -793,7 +776,7 @@ void Ui::turn(bool forward, const Scene& scene, int64_t now) {
             return;
         }
         const auto selected = selectedObject(scene, selectedNorad_);
-        if (scene.sky.name.empty() && selected.object) {
+        if (selected.object) {
             const auto& object = *selected.object;
             const auto size = passEnd(object) - firstPass(object, now);
             if (size) selectedPass_ = wrapped(validRow(selectedPass_, size), size, forward);
@@ -825,28 +808,20 @@ void Ui::draw(Surface& out, const Scene& scene, int64_t nowUtc) const {
     }
 
     const auto selected = selectedObject(scene, selectedNorad_);
-    const bool sky = !scene.sky.name.empty();
     if (view_ == View::earth) {
         constexpr uint32_t halfPulseMs = 800;
         const auto phase = lastAnimation_ % (2 * halfPulseMs);
         const auto ramp = std::min(phase, 2 * halfPulseMs - phase);
         const int pulseRadius = 6 + 6 * ramp / halfPulseMs;
         text(out, 12, 10, "ORBIT / EARTH", green, 2);
-        if (!sky) text(out, 227, 15, showingGround_ ? "GROUND TRACK" : "ORBITAL PATH", muted);
+        text(out, 227, 15, wideZoom_ ? "WIDE ORBIT" : "CLOSE ORBIT", muted);
         if (!rotating_) text(out, 335, 15, "FOLLOW", amber);
         const auto centre = globeCentre(scene);
-        if (sky) {
-            globe(out, scene, nullptr, centre, nowUtc, pulseRadius, false);
-            skyReadout(out, scene, false);
-        } else {
-            earth(out, scene, selected, centre, nowUtc, pulseRadius, showingGround_);
-        }
+        earth(out, scene, selected, centre, nowUtc, pulseRadius, wideZoom_);
         text(out, 12, 309, "VIEW PAGE  /  SELECT CATALOGUE  /  HOLD SELECT FAVOURITE", green);
     } else if (view_ == View::details) {
         text(out, 12, 10, "ORBIT / TELEMETRY", green, 2);
-        if (sky) {
-            skyReadout(out, scene, true);
-        } else if (selected.object) {
+        if (selected.object) {
             text(out, 222, 15, selected.entry.name, muted, 1, 384);
             details(out, *selected.object, !scene.observer.empty());
         } else {
@@ -855,9 +830,7 @@ void Ui::draw(Surface& out, const Scene& scene, int64_t nowUtc) const {
         text(out, 12, 309, "VIEW PAGE  /  SELECT CATALOGUE", green);
     } else {
         text(out, 12, 10, "ORBIT / NEXT PASS", green, 2);
-        if (sky) {
-            text(out, 16, 63, "SELECT A SATELLITE FOR PASSES", pale, 2);
-        } else if (selected.object) {
+        if (selected.object) {
             text(out, 222, 15, selected.entry.name, muted, 1, 384);
             passPage(out, scene, *selected.object, selectedPass_, chart_, previewPoint_, nowUtc);
         } else {
