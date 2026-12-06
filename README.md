@@ -23,6 +23,8 @@ pio run -t upload --upload-port COM3
 pio device monitor --port COM3
 ```
 
+If you use the ESP32-S3's native USB connector, Windows lists it as **USB Serial Device**. Select that COM port and add `-e tracker-usb` to the upload and monitor commands. The default `tracker` environment uses the USB-to-UART connector.
+
 If the device is currently attached to WSL, release it with `usbipd detach --busid 1-7` in PowerShell first. Use the BUSID shown by `usbipd list` on your machine. If there is no COM port, check the cable and look for the board under **Ports (COM & LPT)** in Device Manager. For a CH343 with a missing driver, use the bridge manufacturer's driver. [WCH CH343 driver](https://www.wch-ic.com/downloads/CH343SER_EXE.html)
 
 ## WSL 2 setup
@@ -106,7 +108,7 @@ pio device monitor --port COM3 --filter time --filter log2file
 
 ## Tracking and controls
 
-The home page shows Earth turning about once every three minutes. UTC sets the day/night boundary. The observer is an amber ring and the selected satellite's future ground track is solid. Its past ground track is dashed.
+The home page shows Earth turning about once every three minutes. UTC sets the day/night boundary. An amber ring marks the observer, and a pulsing cyan ring marks the satellite. The closed line is the satellite's instantaneous orbit projected onto the globe, with a dimmer far side. Apogee and perigee show the estimated highest and lowest heights along that orbit using the same WGS84 reference as the live altitude. Velocity appears above UTC.
 
 | Control | Action |
 | --- | --- |
@@ -137,7 +139,7 @@ The board streams the selected group's GP CSV into flash and pages the picker th
 | --- | --- |
 | SCK / MOSI (SDI) | GPIO 12 / 11 |
 | LCD_CS / LCD_RS (D/C) / LCD_RST | GPIO 10 / 9 / 14 |
-| MISO (SDO) | Unused by the write-only 4 MHz display bus |
+| MISO (SDO) | Unused by the write-only 12 MHz display bus |
 | VIEW encoder A / B / push | GPIO 4 / 5 / 6 |
 | SELECT encoder A / B / push | GPIO 16 / 17 / 18 |
 | HOLD / GRID toggles | GPIO 7 / 8 |

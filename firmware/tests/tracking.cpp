@@ -25,9 +25,19 @@ int main() {
     assert(std::abs(object.speedKmPerSecond - 7.666708) < 0.001);
     assert(std::abs(object.azimuthDegrees - 286.7709) < 0.05);
     assert(std::abs(object.elevationDegrees + 34.4131) < 0.05);
-    model.updateTrack(object, utc);
+    assert(object.apsidesValid && object.apogeeKm > object.perigeeKm);
+    assert(object.apogeeKm > 400 && object.apogeeKm < 450);
+    assert(object.perigeeKm > 380 && object.perigeeKm < 430);
+    assert(object.perigeeKm <= object.altitudeKm && object.altitudeKm <= object.apogeeKm);
     assert(object.orbitCount == orbit::maxOrbitPoints);
-    assert(std::abs(object.position.x - object.orbit[orbit::pastTrackPoints].x) < 0.00001);
+    assert(std::abs(object.position.x - object.orbit.front().x) < 0.00001);
+    assert(std::abs(object.position.y - object.orbit.front().y) < 0.00001);
+    assert(std::abs(object.position.z - object.orbit.front().z) < 0.00001);
+    const auto distance = [](orbit::Position a, orbit::Position b) {
+        return std::hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    };
+    assert(distance(object.orbit.back(), object.orbit.front()) <
+           1.05f * distance(object.orbit.front(), object.orbit[1]));
     model.startForecast(object, utc, observer);
     while (model.forecasting()) model.advanceForecast(object);
     assert(object.passCount > 0);
@@ -49,19 +59,20 @@ int main() {
     scene.categories[0].entryCount = 1;
     orbit::Ui ui;
     using Action = orbit::Action;
-    assert(ui.animate(300));
+    assert(ui.animate(300, true));
     assert(std::abs(ui.longitude() - 8.6f) < 0.001f);
     ui.input(Action::holdOn, scene, utc);
     const auto parked = ui.longitude();
-    assert(!ui.animate(650) && ui.longitude() == parked);
+    assert(!ui.animate(650, false) && ui.longitude() == parked);
+    assert(ui.animate(750, true) && ui.longitude() == parked);
     ui.input(Action::gridOff, scene, utc);
     assert(!ui.gridEnabled());
     ui.input(Action::home, scene, utc);
     assert(std::abs(ui.longitude() - observer.longitude) < 0.001);
     ui.input(Action::holdOff, scene, utc);
-    assert(ui.animate(950));
+    assert(ui.animate(950, true));
     ui.input(Action::viewNext, scene, utc);
-    assert(std::strcmp(ui.pageName(), "TELEMETRY") == 0 && !ui.animate(1250));
+    assert(std::strcmp(ui.pageName(), "TELEMETRY") == 0 && !ui.animate(1250, true));
     ui.input(Action::viewNext, scene, utc);
     assert(std::strcmp(ui.pageName(), "PASS LIST") == 0);
     ui.input(Action::push, scene, utc);

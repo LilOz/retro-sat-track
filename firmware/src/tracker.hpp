@@ -40,7 +40,7 @@ private:
     std::array<Elements, maxEntriesPerCategory> page_{};
     size_t selectedGroup_{};
     uint32_t selectedId_{25544};
-    int64_t utc_{}, orbitUtc_{}, forecastUtc_{}, sunUtc_{};
+    int64_t utc_{}, forecastUtc_{}, sunUtc_{};
     uint32_t lastRequest_{};
     size_t requestedGroup_{std::size(groups)};
     bool selected_{}, connected_{}, validTime_{}, catalogReady_{}, dirty_{true};

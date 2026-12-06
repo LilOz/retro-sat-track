@@ -144,7 +144,7 @@ int preview(Display* display, Window window, int screen, Atom close) {
         }
 
         const auto elapsedMs = std::chrono::duration_cast<milliseconds>(elapsed).count();
-        const bool rotation = ui.animate(static_cast<uint32_t>(elapsedMs));
+        const bool rotation = ui.animate(static_cast<uint32_t>(elapsedMs), scene.objectCount > 0);
         if (draw || drawnTime != nowUtc || rotation) {
             if (const auto* pass = ui.chartPass(scene, nowUtc)) {
                 scene.passTrace.riseUtc = pass->riseUtc;

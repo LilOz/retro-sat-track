@@ -74,7 +74,7 @@ void Tracker::select(size_t group, const Elements& elements) {
     scene_.objectCount = 0;
     scene_.objects[0] = {};
     scene_.passTrace = {};
-    orbitUtc_ = forecastUtc_ = 0;
+    forecastUtc_ = 0;
     saveSelection();
     Serial.printf("Selected %s, NORAD %" PRIu32 "%s\n", elements.name, elements.id,
                   selected_ ? "" : " (SGP4 initialization failed)");
@@ -226,10 +226,6 @@ void Tracker::updateTelemetry() {
         return;
     }
     scene_.objectCount = 1;
-    if (utc_ < orbitUtc_ || utc_ - orbitUtc_ >= 15) {
-        model_.updateTrack(object, utc_);
-        orbitUtc_ = utc_;
-    }
     if (utc_ < forecastUtc_ || utc_ - forecastUtc_ >= 1800) {
         model_.startForecast(object, utc_, observer_);
         forecastUtc_ = utc_;
@@ -271,7 +267,7 @@ bool Tracker::tick() {
     group = selectedGroup_;
     if (ui_.browsing(category, row)) group = category < skyCategoryCount ? skyGroup : category - skyCategoryCount;
     const uint32_t ms = millis();
-    if (ui_.animate(ms)) dirty_ = true;
+    if (ui_.animate(ms, scene_.objectCount > 0)) dirty_ = true;
     if (group < std::size(groups) && catalogReady_ && connected_ && validTime_ &&
         (changed || group != requestedGroup_ || ms - lastRequest_ >= 60000)) {
         requestCatalog(group);
@@ -327,6 +323,7 @@ void Tracker::status() const {
         Serial.printf("NORAD %" PRIu32 " %.*s | %.1f km | %.3f km/s | %u passes\n",
             obj.norad, int(obj.name.size()), obj.name.data(), obj.altitudeKm, obj.speedKmPerSecond,
             unsigned(obj.passCount));
+        if (obj.apsidesValid) Serial.printf("APOGEE %.1f km | PERIGEE %.1f km\n", obj.apogeeKm, obj.perigeeKm);
     }
 }
 } // namespace orbit

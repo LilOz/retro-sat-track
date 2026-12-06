@@ -21,6 +21,10 @@ Position samplePosition(float node, float inclination, float phase, float radius
 // The globe uses an Earth-fixed node. The sample RAAN shown in Details is inertial.
 void makeOrbit(Object& object, float node, float phase) {
     const float radius = 1 + object.altitudeKm / 6371;
+    const float altitudeRange = radius * 6371 * object.elements.eccentricity;
+    object.apogeeKm = object.altitudeKm + altitudeRange;
+    object.perigeeKm = object.altitudeKm - altitudeRange;
+    object.apsidesValid = true;
     object.position = samplePosition(node, object.elements.inclinationDegrees, phase, radius);
     object.orbitCount = object.orbit.size();
     for (std::size_t i = 0; i < object.orbitCount; ++i) {

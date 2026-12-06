@@ -16,24 +16,25 @@ constexpr Color rgb(int red, int green, int blue) {
 }
 
 constexpr Color background = rgb(8, 23, 19);
-constexpr Color ocean = rgb(12, 37, 28);
+constexpr Color ocean = rgb(17, 59, 49);
 constexpr Color rules = rgb(25, 59, 44);
 constexpr Color gridLine = rgb(31, 73, 54);
 constexpr Color muted = rgb(121, 169, 135);
-constexpr Color coast = rgb(87, 148, 106);
+constexpr Color coast = rgb(125, 191, 143);
 constexpr Color green = rgb(161, 248, 162);
 constexpr Color pale = rgb(197, 250, 190);
-constexpr Color highlight = rgb(222, 255, 152);
-constexpr Color orbitFar = rgb(103, 143, 86);
+constexpr Color highlight = rgb(229, 255, 175);
+constexpr Color orbitFar = rgb(78, 109, 72);
 constexpr Color rowFill = rgb(22, 59, 43);
-constexpr Color nightOcean = rgb(7, 24, 22);
-constexpr Color twilightOcean = rgb(13, 42, 33);
+constexpr Color nightOcean = rgb(3, 15, 21);
+constexpr Color twilightOcean = rgb(10, 37, 37);
 constexpr Color amber = rgb(255, 190, 115);
-constexpr Color nightCoast = rgb(58, 102, 76);
+constexpr Color nightCoast = rgb(61, 115, 96);
+constexpr Color satelliteBeacon = rgb(120, 248, 255);
 constexpr float radians = 0.01745329252f;
 constexpr int globeX = 144;
 constexpr int globeY = 166;
-constexpr int globeRadius = 130;
+constexpr int globeRadius = 122;
 
 using Glyph = std::array<uint8_t, 5>;
 
@@ -247,20 +248,27 @@ void drawCoasts(Surface& out, const GlobeProjection& projection, Position sun) {
     }
 }
 
-void drawTrack(Surface& out, const Object& object, const GlobeProjection& projection) {
+void drawOrbit(Surface& out, const Object& object, const GlobeProjection& projection) {
     const auto count = std::min(object.orbitCount, object.orbit.size());
     if (count < 2) return;
-    auto last = projection.project(unit(object.orbit[0]));
-    for (std::size_t i = 1; i < count; ++i) {
-        const auto point = projection.project(unit(object.orbit[i]));
-        if (i <= pastTrackPoints) {
-            const Projected dash{(last.x + point.x) / 2, (last.y + point.y) / 2,
-                                 (last.depth + point.depth) / 2};
-            frontSegment(out, last, dash, orbitFar);
-        } else {
-            frontSegment(out, last, point, highlight);
+    std::array<Projected, maxOrbitPoints> path{};
+    for (std::size_t i = 0; i < count; ++i)
+        path[i] = projection.project(unit(object.orbit[i]));
+
+    // Draw the far side first so a crossing stays readable. The last point
+    // explicitly joins the first in both the far and near clipping passes.
+    for (const bool farSide : {true, false}) {
+        auto last = path[count - 1];
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto point = path[i];
+            if (farSide) {
+                frontSegment(out, {last.x, last.y, -last.depth},
+                             {point.x, point.y, -point.depth}, orbitFar);
+            } else {
+                frontSegment(out, last, point, highlight);
+            }
+            last = point;
         }
-        last = point;
     }
 }
 
@@ -372,14 +380,15 @@ std::size_t wrapped(std::size_t index, std::size_t count, bool forward) {
     return (index + (forward ? 1 : count - 1)) % count;
 }
 
-void globe(Surface& out, const Scene& scene, const Object* selected, bool grid, float longitude, int64_t utc) {
+void globe(Surface& out, const Scene& scene, const Object* selected, bool grid,
+           float longitude, int64_t utc, int pulseRadius) {
     const GlobeProjection projection(longitude);
     circle(out, globeX, globeY, globeRadius, ocean, true);
     shadeGlobe(out, projection, scene.sun);
     if (grid) graticule(out, projection);
     drawCoasts(out, projection, scene.sun);
     circle(out, globeX, globeY, globeRadius, coast);
-    if (selected) drawTrack(out, *selected, projection);
+    if (selected) drawOrbit(out, *selected, projection);
     for (std::size_t i = 0; i < objectCount(scene); ++i) {
         const auto& object = scene.objects[i];
         if (&object == selected) continue;
@@ -406,21 +415,25 @@ void globe(Surface& out, const Scene& scene, const Object* selected, bool grid, 
     const auto mark = projection.project(unit(selected->position));
     if (mark.depth >= 0) {
         const int x = std::lround(mark.x), y = std::lround(mark.y);
-        circle(out, x, y, 7, highlight);
-        out.fillRect(x - 1, y - 1, 3, 3, highlight);
+        circle(out, x, y, pulseRadius + 1, background);
+        circle(out, x, y, pulseRadius, satelliteBeacon);
+        circle(out, x, y, 4, background, true);
+        circle(out, x, y, 2, satelliteBeacon, true);
     } else {
         const float dx = mark.x - globeX, dy = mark.y - globeY;
         const float length = std::hypot(dx, dy);
         if (length > 1) {
             const float scale = (globeRadius - 3) / length;
-            circle(out, std::lround(globeX + dx * scale), std::lround(globeY + dy * scale), 3, muted);
+            const int x = std::lround(globeX + dx * scale), y = std::lround(globeY + dy * scale);
+            circle(out, x, y, pulseRadius - 3, muted);
+            out.fillRect(x, y, 1, 1, satelliteBeacon);
         }
     }
 }
 
 void earth(Surface& out, const Scene& scene, const Selection& selected,
-           bool grid, float longitude, int64_t now) {
-    globe(out, scene, selected.object, grid, longitude, now);
+           bool grid, float longitude, int64_t now, int pulseRadius) {
+    globe(out, scene, selected.object, grid, longitude, now, pulseRadius);
     out.fillRect(294, 43, 1, 248, rules);
     if (selected.entry.norad == 0) {
         text(out, 308, 73, "NO OBJECTS", pale, 2);
@@ -438,9 +451,24 @@ void earth(Surface& out, const Scene& scene, const Selection& selected,
     text(out, 308, 54, scene.favorite ? "FAVOURITE" : "TRACKING", muted);
     text(out, 308, 74, selected.entry.name, pale, nameScale, 468);
     print(out, 308, 103, muted, 1, "NORAD %" PRIu32, selected.entry.norad);
+    if (const auto* object = selected.object) {
+        text(out, 308, 123, "APOGEE", muted);
+        text(out, 308, 158, "PERIGEE", muted);
+        if (object->apsidesValid) {
+            print(out, 308, 135, pale, 2, "%.1f km", object->apogeeKm);
+            print(out, 308, 170, pale, 2, "%.1f km", object->perigeeKm);
+        } else {
+            text(out, 308, 135, "--", pale, 2);
+            text(out, 308, 170, "--", pale, 2);
+        }
+        text(out, 308, 193, "ALTITUDE", muted);
+        print(out, 308, 205, satelliteBeacon, 2, "%.1f km", object->altitudeKm);
+        text(out, 308, 228, "VELOCITY", muted);
+        print(out, 308, 240, satelliteBeacon, 2, "%.2f km/s", object->speedKmPerSecond);
+    }
     if (scene.clockReady) {
         const auto seconds = now % 86400;
-        print(out, 308, 259, green, 2, "%02" PRId64 ":%02" PRId64 " UTC",
+        print(out, 308, 276, green, 2, "%02" PRId64 ":%02" PRId64 " UTC",
               seconds / 3600, seconds / 60 % 60);
     }
 }
@@ -617,15 +645,15 @@ void Ui::resetPass() {
     previewPoint_ = -1;
 }
 
-bool Ui::animate(uint32_t nowMs) {
-    constexpr uint32_t frameMs = 260;
+bool Ui::animate(uint32_t nowMs, bool pulseMarker) {
+    constexpr uint32_t frameMs = 100;
     constexpr float degreesPerMs = 360.f / (3 * 60 * 1000);
     const auto elapsed = nowMs - lastAnimation_;
     if (elapsed < frameMs) return false;
     lastAnimation_ = nowMs;
-    if (held_) return false;
-    globeLongitude_ = std::fmod(globeLongitude_ + std::min(elapsed, 1000u) * degreesPerMs, 360.f);
-    return globePage();
+    if (!held_)
+        globeLongitude_ = std::fmod(globeLongitude_ + std::min(elapsed, 1000u) * degreesPerMs, 360.f);
+    return globePage() && (!held_ || pulseMarker);
 }
 
 const Pass* Ui::chartPass(const Scene& scene, int64_t nowUtc) const {
@@ -750,13 +778,17 @@ void Ui::draw(Surface& out, const Scene& scene, int64_t nowUtc) const {
     const auto selected = selectedObject(scene, selectedNorad_);
     const bool sky = !scene.sky.name.empty();
     if (view_ == View::earth) {
+        constexpr uint32_t halfPulseMs = 800;
+        const auto phase = lastAnimation_ % (2 * halfPulseMs);
+        const auto ramp = std::min(phase, 2 * halfPulseMs - phase);
+        const int pulseRadius = 6 + 6 * ramp / halfPulseMs;
         text(out, 12, 10, "ORBIT / EARTH", green, 2);
         if (held_) text(out, 335, 15, "HOLD", amber);
         if (sky) {
-            globe(out, scene, nullptr, grid_, globeLongitude_, nowUtc);
+            globe(out, scene, nullptr, grid_, globeLongitude_, nowUtc, pulseRadius);
             skyReadout(out, scene, false);
         } else {
-            earth(out, scene, selected, grid_, globeLongitude_, nowUtc);
+            earth(out, scene, selected, grid_, globeLongitude_, nowUtc, pulseRadius);
         }
         text(out, 12, 309, "VIEW PAGE  /  SELECT CATALOGUE  /  HOLD SELECT FAVOURITE", green);
     } else if (view_ == View::details) {

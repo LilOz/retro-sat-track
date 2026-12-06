@@ -13,7 +13,6 @@ inline constexpr std::size_t maxObjects = 5;
 inline constexpr std::size_t maxOrbitPoints = 48;
 inline constexpr std::size_t maxPasses = 8;
 inline constexpr std::size_t passSamples = 31;
-inline constexpr std::size_t pastTrackPoints = maxOrbitPoints / 4;
 inline constexpr std::size_t maxCategories = 22;
 inline constexpr std::size_t maxEntriesPerCategory = 32;
 
@@ -71,6 +70,8 @@ struct Object {
     // Sorted by rise time, with each pass represented once.
     std::array<Pass, maxPasses> passes{};
     std::size_t passCount{};
+    float apogeeKm{}, perigeeKm{};
+    bool apsidesValid{};
 };
 
 struct CatalogEntry {
@@ -124,7 +125,7 @@ class Ui {
 public:
     void input(Action action, const Scene& scene, int64_t nowUtc);
     void draw(Surface& surface, const Scene& scene, int64_t nowUtc) const;
-    bool animate(uint32_t nowMs);
+    bool animate(uint32_t nowMs, bool pulseMarker);
     const Pass* chartPass(const Scene& scene, int64_t nowUtc) const;
     bool globePage() const { return view_ == View::earth && catalogue_ == Catalogue::closed; }
     const char* pageName() const;
