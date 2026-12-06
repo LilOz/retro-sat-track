@@ -11,6 +11,8 @@ inline constexpr int width = 480;
 inline constexpr int height = 320;
 inline constexpr std::size_t maxObjects = 5;
 inline constexpr std::size_t maxOrbitPoints = 48;
+inline constexpr std::size_t groundTrackPoints = 49;
+inline constexpr std::size_t groundTrackNow = groundTrackPoints / 2;
 inline constexpr std::size_t maxPasses = 8;
 inline constexpr std::size_t passSamples = 31;
 inline constexpr std::size_t maxCategories = 22;
@@ -56,6 +58,11 @@ struct OrbitalParameters {
     float argumentOfPerigeeDegrees{};
 };
 
+struct GroundTrack {
+    std::array<Position, groundTrackPoints> points{};
+    bool valid{};
+};
+
 struct Object {
     uint32_t norad{};
     std::string_view name;
@@ -72,6 +79,7 @@ struct Object {
     std::size_t passCount{};
     float apogeeKm{}, perigeeKm{};
     bool apsidesValid{};
+    GroundTrack groundTrack{};
 };
 
 struct CatalogEntry {
@@ -117,8 +125,8 @@ struct Scene {
 };
 
 enum class Action {
-    previous, next, push, back, viewPrevious, viewNext, home,
-    rotateOn, rotateOff
+    previous, next, push, back, viewPrevious, viewNext, viewPush, home,
+    rotateOn, rotateOff, showOrbit, showGround
 };
 
 struct GlobeCentre {
@@ -137,6 +145,7 @@ public:
     const char* pageName() const;
     GlobeCentre globeCentre(const Scene& scene) const;
     bool rotating() const { return rotating_; }
+    bool showingGround() const { return showingGround_; }
     bool browsing(std::size_t& category, std::size_t& row) const {
         if (catalogue_ != Catalogue::targets) return false;
         category = category_;
@@ -152,6 +161,7 @@ private:
 
     void push(const Scene& scene);
     void turn(bool forward, const Scene& scene, int64_t now);
+    void setRotation(bool enabled, const Scene& scene);
 
     View view_ = View::earth;
     Catalogue catalogue_ = Catalogue::closed;
@@ -164,6 +174,7 @@ private:
     GlobeCentre rotationCentre_{20, 8};
     uint32_t lastAnimation_{};
     bool rotating_ = true;
+    bool showingGround_ = false;
 };
 
 } // namespace orbit

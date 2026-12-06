@@ -10,9 +10,9 @@ struct EncoderPins {
     int a, b, push;
     Action previous, next, click, hold;
 };
-constexpr EncoderPins viewPins{4, 5, 6, Action::viewPrevious, Action::viewNext, Action::home, Action::home};
+constexpr EncoderPins viewPins{4, 5, 6, Action::viewPrevious, Action::viewNext, Action::viewPush, Action::home};
 constexpr EncoderPins selectPins{16, 17, 18, Action::previous, Action::next, Action::push, Action::back};
-constexpr int rotatePin = 7;
+constexpr int pathPin = 7;
 constexpr auto samplePeriod = pdMS_TO_TICKS(1);
 static_assert(samplePeriod > 0);
 
@@ -69,7 +69,7 @@ void sampleControls(void*) {
     auto lastSample = xTaskGetTickCount();
     auto transitions = transitionsPerDetent.load(std::memory_order_relaxed);
     Encoder view(viewPins), select(selectPins);
-    Toggle rotation{rotatePin, Action::rotateOn, Action::rotateOff};
+    Toggle path{pathPin, Action::showGround, Action::showOrbit};
     while (true) {
         vTaskDelayUntil(&lastSample, samplePeriod);
         const auto setting = transitionsPerDetent.load(std::memory_order_relaxed);
@@ -81,14 +81,14 @@ void sampleControls(void*) {
         view.sample(transitions);
         select.sample(transitions);
         const auto now = millis();
-        rotation.sample(now);
+        path.sample(now);
     }
 }
 } // namespace
 
 bool startEncoder() {
     for (const int pin : {viewPins.a, viewPins.b, viewPins.push, selectPins.a, selectPins.b, selectPins.push,
-                          rotatePin}) pinMode(pin, INPUT_PULLUP);
+                          pathPin}) pinMode(pin, INPUT_PULLUP);
     actions = xQueueCreate(64, sizeof(orbit::Action));
     if (!actions) return false;
     if (xTaskCreate(sampleControls, "orbit-controls", 3072, nullptr, 2, nullptr) == pdPASS) return true;
@@ -98,10 +98,10 @@ bool startEncoder() {
 }
 
 void printControlInputs() {
-    Serial.printf("VIEW %d%d%d | SELECT %d%d%d | ROTATE switch %s\n",
+    Serial.printf("VIEW %d%d%d | SELECT %d%d%d | PATH switch %s\n",
         digitalRead(viewPins.a), digitalRead(viewPins.b), digitalRead(viewPins.push),
         digitalRead(selectPins.a), digitalRead(selectPins.b), digitalRead(selectPins.push),
-        digitalRead(rotatePin) == LOW ? "on" : "off");
+        digitalRead(pathPin) == LOW ? "GROUND" : "ORBIT");
 }
 
 bool readEncoder(orbit::Action& action) {

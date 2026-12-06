@@ -38,6 +38,10 @@ int main() {
     };
     assert(distance(object.orbit.back(), object.orbit.front()) <
            1.05f * distance(object.orbit.front(), object.orbit[1]));
+    model.sampleGroundTrack(object.groundTrack, utc);
+    assert(object.groundTrack.valid);
+    assert(distance(object.position, object.groundTrack.points[orbit::groundTrackNow]) < 0.00001f);
+    assert(distance(object.groundTrack.points.front(), object.groundTrack.points.back()) > 0.15f);
     model.startForecast(object, utc, observer);
     while (model.forecasting()) model.advanceForecast(object);
     assert(object.passCount > 0);
@@ -62,7 +66,10 @@ int main() {
     using Action = orbit::Action;
     assert(ui.animate(300, true));
     assert(std::abs(ui.globeCentre(scene).longitude - 8.6f) < 0.001f);
-    ui.input(Action::rotateOff, scene, utc);
+    ui.input(Action::viewPush, scene, utc);
+    assert(!ui.rotating());
+    ui.input(Action::showGround, scene, utc);
+    assert(ui.showingGround() && !ui.rotating());
     scene.objects[0].position = {0, 1, 1};
     assert(std::abs(ui.globeCentre(scene).latitude - 45) < 0.001f);
     assert(std::abs(ui.globeCentre(scene).longitude - 90) < 0.001f);
@@ -77,7 +84,10 @@ int main() {
     scene.objectCount = 1;
     scene.objects[0].position = object.position;
     const auto followed = ui.globeCentre(scene);
-    ui.input(Action::rotateOn, scene, utc);
+    ui.input(Action::viewPush, scene, utc);
+    assert(ui.showingGround() && ui.rotating());
+    ui.input(Action::showOrbit, scene, utc);
+    assert(!ui.showingGround() && ui.rotating());
     assert(std::abs(ui.globeCentre(scene).longitude - followed.longitude) < 0.001f);
     assert(ui.animate(950, true));
     assert(std::abs(ui.globeCentre(scene).longitude - followed.longitude - 0.6f) < 0.001f);

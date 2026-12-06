@@ -75,6 +75,7 @@ void Tracker::select(size_t group, const Elements& elements) {
     scene_.objects[0] = {};
     scene_.passTrace = {};
     forecastUtc_ = 0;
+    groundUtc_ = 0;
     saveSelection();
     Serial.printf("Selected %s, NORAD %" PRIu32 "%s\n", elements.name, elements.id,
                   selected_ ? "" : " (SGP4 initialization failed)");
@@ -243,6 +244,16 @@ void Tracker::updatePassTrace() {
     if (model_.tracePass(*pass, scene_.passTrace)) dirty_ = true;
 }
 
+void Tracker::updateGroundTrack() {
+    if (!ui_.showingGround() || !ui_.globePage() || !scene_.objectCount) return;
+    constexpr int64_t refreshSeconds = 10;
+    if (utc_ >= groundUtc_ && utc_ - groundUtc_ < refreshSeconds) return;
+    auto& track = scene_.objects[0].groundTrack;
+    model_.sampleGroundTrack(track, utc_);
+    groundUtc_ = utc_;
+    dirty_ = true;
+}
+
 void Tracker::setLabel(std::string_view label) {
     if (scene_.sourceLabel == label) return;
     scene_.sourceLabel = label;
@@ -297,6 +308,7 @@ bool Tracker::tick() {
         dirty_ = true;
     }
     updatePassTrace();
+    updateGroundTrack();
     const bool draw = dirty_;
     dirty_ = false;
     return draw;
@@ -311,9 +323,9 @@ void Tracker::status() const {
     const bool traceReady = pass && scene_.passTrace.riseUtc == pass->riseUtc &&
                             scene_.passTrace.durationSeconds == pass->durationSeconds;
     const auto centre = ui_.globeCentre(scene_);
-    Serial.printf("UI %s | globe lat %.2f lon %.2f | ROTATE %s | chart %s\n",
+    Serial.printf("UI %s | globe lat %.2f lon %.2f | ROTATE %s | PATH %s | chart %s\n",
                   ui_.pageName(), centre.latitude, centre.longitude,
-                  ui_.rotating() ? "on" : "off", traceReady ? "ready" : "-");
+                  ui_.rotating() ? "on" : "off", ui_.showingGround() ? "GROUND" : "ORBIT", traceReady ? "ready" : "-");
     if (!scene_.sky.name.empty()) {
         const auto& sky = scene_.sky;
         Serial.printf("Sky %.*s", int(sky.name.size()), sky.name.data());
@@ -327,6 +339,12 @@ void Tracker::status() const {
             unsigned(obj.passCount));
         const auto direction = globeDirection(obj.position);
         Serial.printf("Satellite direction lat %.2f lon %.2f\n", direction.latitude, direction.longitude);
+        if (ui_.showingGround() && obj.groundTrack.valid) {
+            const auto from = globeDirection(obj.groundTrack.points.front());
+            const auto to = globeDirection(obj.groundTrack.points.back());
+            Serial.printf("Ground track | start %.2f %.2f | end %.2f %.2f\n",
+                          from.latitude, from.longitude, to.latitude, to.longitude);
+        }
         if (obj.apsidesValid) Serial.printf("APOGEE %.1f km | PERIGEE %.1f km\n", obj.apogeeKm, obj.perigeeKm);
     }
 }

@@ -30,12 +30,12 @@ The USB supply powers the ESP32 and its 5 V rail feeds the display. Confirm the 
 | LED backlight control | Reserve 15; verify control polarity/current against the actual schematic before connecting; leave default-on for first light |
 | VIEW encoder A / B / push | 4 / 5 / 6 |
 | SELECT encoder A / B / push | 16 / 17 / 18 |
-| ROTATE toggle | GPIO 7 to GND when closed |
+| ORBIT / GROUND toggle | GPIO 7 to GND when closed |
 | POWER toggle | Single incoming 5 V line. See below. |
 | SD_CS | 10 kΩ to ESP32 3V3; card slot unused |
 | Touch pins, battery GPIO2 | Unconnected; no touch or battery service |
 
-Both encoder commons, both push-switch returns, and the ROTATE return connect to GND. The firmware enables pull-ups on those signal inputs. Closing ROTATE spins the globe and opening it centres the selected satellite.
+Both encoder commons, both push-switch returns, and the ORBIT / GROUND return connect to GND. The firmware enables pull-ups on those signal inputs. An open toggle shows the closed orbit. Closing it selects the ground track. A short press on VIEW changes the globe's camera mode.
 
 Avoid boot straps 0/3/45/46, USB 19/20 and flash/PSRAM 26–37. Check the **44-pin** candidate's pin labels, USB connector choice and module memory variant. Use short SPI leads, ideally ≤10 cm, with adjacent grounds.
 

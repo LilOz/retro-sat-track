@@ -164,6 +164,19 @@ bool OrbitModel::update(Object& object, int64_t utc, const Observer& observer) {
     return true;
 }
 
+void OrbitModel::sampleGroundTrack(GroundTrack& track, int64_t utc) {
+    track.valid = false;
+    const double periodSeconds = 86400 / elements_.motion;
+    const double step = periodSeconds / (track.points.size() - 1);
+    Vector r, v;
+    for (std::size_t i = 0; i < track.points.size(); ++i) {
+        const double sampleUtc = utc + (int(i) - int(groundTrackNow)) * step;
+        if (!propagate(sampleUtc, r, v)) return;
+        track.points[i] = globePoint(earthFixed(r, siderealAngle(sampleUtc)));
+    }
+    track.valid = true;
+}
+
 bool OrbitModel::tracePass(const Pass& pass, PassTrace& trace) {
     Vector r, v;
     for (size_t i = 0; i < trace.points.size(); ++i) {
