@@ -12,7 +12,7 @@ Checked **20 November 2026**. **D = direct candidate listing; S = AliExpress sea
 | 1 | **44-pin ESP32-S3 N8R8**, USB-C, soldered headers, no expansion base; check 8 MB flash +8 MB PSRAM | [D: multi-option board listing](https://www.aliexpress.com/item/1005008089716920.html) | £5–9 |
 | 2 | EC11 incremental encoders **with push**, 6 mm shafts, threaded ~7 mm bushings. Confirm the fit of both controls. | [S: EC11 push encoder](https://www.aliexpress.com/w/wholesale-EC11-rotary-encoder-push-switch-6mm.html) | £2–4 total |
 | 2 | Knobs, **22 mm diameter**, 6 mm shaft, grub screw; match round/D shaft | [S: 22 mm knobs](https://www.aliexpress.com/w/wholesale-22mm-6mm-shaft-knob.html) | £1–3 total |
-| 2 | M6-bushing SPST ON/OFF metal toggles, supplied nuts/washers | [S: M6 SPST toggles](https://www.aliexpress.com/w/wholesale-M6-SPST-toggle-switch.html) | £1–2 total |
+| 2 | M6-bushing SPST ON/OFF metal toggles, supplied nuts/washers. Verify the POWER switch's DC rating for the combined 5 V load and switch-on current. | [S: M6 SPST toggles](https://www.aliexpress.com/w/wholesale-M6-SPST-toggle-switch.html) | £1–2 total |
 | 1 | **USB-A male → USB-C male data cable**, ~1 m; C plug passes through 16×10 mm rear opening, boot fits 25×12×8 mm reserve | [S: USB data cable](https://www.aliexpress.com/w/wholesale-usb-a-usb-c-data-cable-1m.html) | £1–3 |
 | 1 set | Short 2.54 mm female jumper leads; 22–26 AWG insulated wire; solder and heat-shrink for panel controls | [S: wiring/solder kit](https://www.aliexpress.com/w/wholesale-electronics-wire-jumper-solder-heat-shrink-kit.html) | £2–4 |
 | 1 | 10 kΩ resistor for unused SD_CS pull-up | [S: resistor assortment](https://www.aliexpress.com/w/wholesale-resistor-assortment.html) | £0.50–2 |

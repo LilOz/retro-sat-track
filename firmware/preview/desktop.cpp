@@ -73,7 +73,7 @@ private:
     std::optional<orbit::Color> color_;
 };
 
-std::optional<orbit::Action> encoderAction(XKeyEvent& key) {
+std::optional<orbit::Action> encoderAction(XKeyEvent& key, bool rotating) {
     using orbit::Action;
     switch (XLookupKeysym(&key, 0)) {
     case XK_Left: return key.type == KeyPress ? std::optional{Action::viewPrevious} : std::nullopt;
@@ -98,8 +98,7 @@ std::optional<orbit::Action> encoderAction(XKeyEvent& key) {
     case XK_Escape:
     case XK_BackSpace: return Action::back;
     case XK_Home: return Action::home;
-    case XK_h: return Action::toggleHold;
-    case XK_g: return Action::toggleGrid;
+    case XK_r: return rotating ? Action::rotateOff : Action::rotateOn;
     default: return std::nullopt;
     }
 }
@@ -135,7 +134,7 @@ int preview(Display* display, Window window, int screen, Atom close) {
                 return 0;
             }
             if (event.type == KeyPress || event.type == KeyRelease) {
-                if (const auto action = encoderAction(event.xkey)) {
+                if (const auto action = encoderAction(event.xkey, ui.rotating())) {
                     ui.input(*action, scene, nowUtc);
                     draw = true;
                 }

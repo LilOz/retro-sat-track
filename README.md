@@ -78,7 +78,7 @@ If upload reports permission denied, check `id -nG` and `ls -l /dev/ttyACM0`. Yo
 
 ## Serial setup and logs
 
-The project configures **115200 baud, 8N1, DTR and RTS low**. Open the monitor, then tap RESET/EN to see startup from the first line. A successful boot reports `MSP3525 480x320 ready`, `VIEW, SELECT, HOLD and GRID inputs ready`, `Catalogue storage and downloader ready`, and the first-frame time. On a new board, the display shows `NO WIFI`.
+The project configures **115200 baud, 8N1, DTR and RTS low**. Open the monitor, then tap RESET/EN to see startup from the first line. A successful boot reports `MSP3525 480x320 ready`, `VIEW, SELECT and ROTATE inputs ready`, `Catalogue storage and downloader ready`, and the first-frame time. On a new board, the display shows `NO WIFI`.
 
 Type the following into the **serial monitor** and press Enter after each command. Keep local echo off while entering the password. Use a 2.4 GHz network. The observer example is central London at 25 metres above sea level. Substitute your own signed latitude, longitude, and elevation, or skip it for globe-only tracking.
 
@@ -108,18 +108,18 @@ pio device monitor --port COM3 --filter time --filter log2file
 
 ## Tracking and controls
 
-The home page shows Earth turning about once every three minutes. UTC sets the day/night boundary. An amber ring marks the observer, and a pulsing cyan ring marks the satellite. The closed line is the satellite's instantaneous orbit projected onto the globe, with a dimmer far side. Apogee and perigee show the estimated highest and lowest heights along that orbit using the same WGS84 reference as the live altitude. Velocity appears above UTC.
+The home page shows Earth with its latitude and longitude grid always on. UTC sets the day/night boundary. An amber ring marks the observer, and a pulsing cyan ring marks the satellite. The closed line is the satellite's instantaneous orbit projected onto the globe, with a dimmer far side. Apogee and perigee show the estimated highest and lowest heights along that orbit using the same WGS84 reference as the live altitude. Velocity appears above UTC.
 
 | Control | Action |
 | --- | --- |
-| **VIEW encoder** | Turn through Globe, Telemetry, and Next Pass. Press to return to Globe. Press again on Globe to centre the observer. |
+| **VIEW encoder** | Turn through Globe, Telemetry, and Next Pass. Press to return to Globe. When ROTATE is on, press again on Globe to centre the observer. |
 | **SELECT encoder on Globe** | Turn through saved favourites. Press to open the catalogue. Hold for 600 ms to add or remove the current target from your eight favourites. |
 | **SELECT encoder in the catalogue** | Turn to browse, press to open a group or choose an object, and hold to go back. The tracker restores the selected object after restart. |
 | **SELECT encoder on Next Pass** | Turn to choose a pass. Press to cycle List, Sky Compass, and Elevation. Hold from a chart to enter or leave time preview. Turn in preview to scrub, then press to return to the chart. |
-| **HOLD toggle** | Park the globe's camera while UTC and tracking continue. |
-| **GRID toggle** | Show latitude and longitude lines while closed. |
+| **ROTATE toggle** | On spins the globe in about three minutes per turn. Off shows `FOLLOW` and keeps the tracked satellite centred. When the tracker has no satellite fix, FOLLOW centres the saved observer when available. |
+| **POWER toggle** | Opens or closes the shared 5 V supply to the ESP32 and TFT. See the [power wiring guide](hardware/ASSEMBLY.md#power-toggle). |
 
-The serial commands `view next`, `view prev`, and `home` mirror VIEW. Commands `next`, `prev`, `push`, and `back` mirror SELECT, including its long press. Commands `grid` and `hold` toggle the display settings until the physical switch changes. Use `inputs` to read the switches and the raw A/B/push levels, or `encoder 2` and `encoder 4` to set both encoders' transitions per detent for the session.
+The serial commands `view next`, `view prev`, and `home` mirror VIEW. Commands `next`, `prev`, `push`, and `back` mirror SELECT, including its long press. Commands `rotate on` and `rotate off` override the globe mode until the physical switch changes. Use `inputs` to read ROTATE and the raw A/B/push levels, or `encoder 2` and `encoder 4` to set both encoders' transitions per detent for the session.
 
 | Catalogue | What you can track |
 | --- | --- |
@@ -142,10 +142,11 @@ The board streams the selected group's GP CSV into flash and pages the picker th
 | MISO (SDO) | Unused by the write-only 12 MHz display bus |
 | VIEW encoder A / B / push | GPIO 4 / 5 / 6 |
 | SELECT encoder A / B / push | GPIO 16 / 17 / 18 |
-| HOLD / GRID toggles | GPIO 7 / 8 |
+| ROTATE toggle | GPIO 7, switch to GND |
+| POWER toggle | In series with the single 5 V supply, upstream of the ESP32 and TFT |
 | Display VCC / GND | USB-derived 5 V rail / common GND on the tested module |
 
-The encoder commons and switch returns go to ground. The firmware enables internal pull-ups and treats closed switches as active. The panel uses its tested landscape configuration. [Assembly](hardware/ASSEMBLY.md) · [Enclosure and print files](hardware/cad/enclosure/)
+The encoder commons, encoder push returns, and ROTATE return go to ground. The firmware enables internal pull-ups and treats a closed ROTATE switch as on. [Assembly](hardware/ASSEMBLY.md) · [Enclosure and print files](hardware/cad/enclosure/)
 
 ## Development checks
 
@@ -158,7 +159,7 @@ cmake --build build/check
 ctest --test-dir build/check --output-on-failure
 ```
 
-For the optional sample-data UI preview on Linux or WSLg, install `libx11-dev`, run `cmake -S firmware/preview -B build/preview`, then `cmake --build build/preview` and `./build/preview/orbit-preview`. Left and Right change pages, Up and Down browse, Enter selects, Escape acts as a long press, and Home returns to Globe. Use H and G for HOLD and GRID.
+For the optional sample-data UI preview on Linux or WSLg, install `libx11-dev`, run `cmake -S firmware/preview -B build/preview`, then `cmake --build build/preview` and `./build/preview/orbit-preview`. Left and Right change pages, Up and Down browse, Enter selects, Escape acts as a long press, and Home returns to Globe. Press R to switch between rotation and satellite follow.
 
 ## Map data
 

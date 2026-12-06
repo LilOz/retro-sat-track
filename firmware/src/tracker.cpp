@@ -310,8 +310,10 @@ void Tracker::status() const {
     const auto* pass = ui_.chartPass(scene_, utc_);
     const bool traceReady = pass && scene_.passTrace.riseUtc == pass->riseUtc &&
                             scene_.passTrace.durationSeconds == pass->durationSeconds;
-    Serial.printf("UI %s | globe %.1f deg | HOLD %s | GRID %s | chart %s\n", ui_.pageName(), ui_.longitude(),
-                  ui_.holding() ? "on" : "off", ui_.gridEnabled() ? "on" : "off", traceReady ? "ready" : "-");
+    const auto centre = ui_.globeCentre(scene_);
+    Serial.printf("UI %s | globe lat %.2f lon %.2f | ROTATE %s | chart %s\n",
+                  ui_.pageName(), centre.latitude, centre.longitude,
+                  ui_.rotating() ? "on" : "off", traceReady ? "ready" : "-");
     if (!scene_.sky.name.empty()) {
         const auto& sky = scene_.sky;
         Serial.printf("Sky %.*s", int(sky.name.size()), sky.name.data());
@@ -323,6 +325,8 @@ void Tracker::status() const {
         Serial.printf("NORAD %" PRIu32 " %.*s | %.1f km | %.3f km/s | %u passes\n",
             obj.norad, int(obj.name.size()), obj.name.data(), obj.altitudeKm, obj.speedKmPerSecond,
             unsigned(obj.passCount));
+        const auto direction = globeDirection(obj.position);
+        Serial.printf("Satellite direction lat %.2f lon %.2f\n", direction.latitude, direction.longitude);
         if (obj.apsidesValid) Serial.printf("APOGEE %.1f km | PERIGEE %.1f km\n", obj.apogeeKm, obj.perigeeKm);
     }
 }

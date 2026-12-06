@@ -21,7 +21,7 @@ The source family drawing labels MSP3526 although its dimensional notes include 
 
 ## Power and pin map
 
-**One supply:** USB-A supply → data cable → ESP32 USB-C → board USB-derived 5V pin → display VCC. All grounds common. Confirm the board's 5V pin is the USB-derived rail and the module's rated VCC before connection. The selected module is specified for 5 V; logic uses 3.3 V. Never power the ESP32 from a display regulator output.
+The USB supply powers the ESP32 and its 5 V rail feeds the display. Confirm the board's 5 V pin is on that rail and check the module's rated VCC. The selected panel uses 5 V power and 3.3 V logic.
 
 | Signal | ESP32 GPIO / connection |
 | --- | --- |
@@ -30,13 +30,20 @@ The source family drawing labels MSP3526 although its dimensional notes include 
 | LED backlight control | Reserve 15; verify control polarity/current against the actual schematic before connecting; leave default-on for first light |
 | VIEW encoder A / B / push | 4 / 5 / 6 |
 | SELECT encoder A / B / push | 16 / 17 / 18 |
-| HOLD / GRID toggles | 7 / 8 |
+| ROTATE toggle | GPIO 7 to GND when closed |
+| POWER toggle | Single incoming 5 V line. See below. |
 | SD_CS | 10 kΩ to ESP32 3V3; card slot unused |
 | Touch pins, battery GPIO2 | Unconnected; no touch or battery service |
 
-Both encoder commons and all switch returns connect to GND. The firmware enables pull-ups on the inputs. A closed toggle enables its labelled function.
+Both encoder commons, both push-switch returns, and the ROTATE return connect to GND. The firmware enables pull-ups on those signal inputs. Closing ROTATE spins the globe and opening it centres the selected satellite.
 
-Avoid boot straps 0/3/45/46, USB 19/20 and flash/PSRAM 26–37. Check the **44-pin** candidate's pin labels, USB connector choice and module memory variant. Use short SPI leads, ideally ≤10 cm, with adjacent grounds. For programming, move the same USB cable from the wall supply to the PC; do not connect another powered USB port at the same time.
+Avoid boot straps 0/3/45/46, USB 19/20 and flash/PSRAM 26–37. Check the **44-pin** candidate's pin labels, USB connector choice and module memory variant. Use short SPI leads, ideally ≤10 cm, with adjacent grounds.
+
+### Power toggle
+
+Unplug USB before rewiring. Remove **both** old GRID leads from the toggle, including its connection to GPIO 8 and its ground return. Wire POWER in series with the **positive 5 V USB VBUS** feed upstream of both the ESP32 and the TFT. Keep the USB ground and data wiring continuous. Verify the switch's DC rating covers the combined load and switch-on current, or use it to control a suitably rated high-side load switch. The closed switch supplies power and the ESP32 boots automatically.
+
+Use the same switched USB path for wall power and programming, with POWER on during an upload. Disconnect any other power feed, including a second USB cable, so it cannot bypass the switch. [ESP32-S3 DevKitC-1 power options](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.0.html#power-supply-options)
 
 ## Build
 

@@ -136,10 +136,10 @@ Position unit(Position p) {
 
 class GlobeProjection {
 public:
-    explicit GlobeProjection(float longitude)
-        : toward_(geographic(20, longitude)),
-          east_(geographic(0, longitude + 90)),
-          north_(geographic(110, longitude)) {}
+    explicit GlobeProjection(GlobeCentre centre)
+        : toward_(geographic(centre.latitude, centre.longitude)),
+          east_(geographic(0, centre.longitude + 90)),
+          north_(geographic(centre.latitude + 90, centre.longitude)) {}
 
     Projected project(Position position) const {
         return {globeX + globeRadius * dot(east_, position),
@@ -380,12 +380,12 @@ std::size_t wrapped(std::size_t index, std::size_t count, bool forward) {
     return (index + (forward ? 1 : count - 1)) % count;
 }
 
-void globe(Surface& out, const Scene& scene, const Object* selected, bool grid,
-           float longitude, int64_t utc, int pulseRadius) {
-    const GlobeProjection projection(longitude);
+void globe(Surface& out, const Scene& scene, const Object* selected,
+           GlobeCentre centre, int64_t utc, int pulseRadius) {
+    const GlobeProjection projection(centre);
     circle(out, globeX, globeY, globeRadius, ocean, true);
     shadeGlobe(out, projection, scene.sun);
-    if (grid) graticule(out, projection);
+    graticule(out, projection);
     drawCoasts(out, projection, scene.sun);
     circle(out, globeX, globeY, globeRadius, coast);
     if (selected) drawOrbit(out, *selected, projection);
@@ -432,8 +432,8 @@ void globe(Surface& out, const Scene& scene, const Object* selected, bool grid,
 }
 
 void earth(Surface& out, const Scene& scene, const Selection& selected,
-           bool grid, float longitude, int64_t now, int pulseRadius) {
-    globe(out, scene, selected.object, grid, longitude, now, pulseRadius);
+           GlobeCentre centre, int64_t now, int pulseRadius) {
+    globe(out, scene, selected.object, centre, now, pulseRadius);
     out.fillRect(294, 43, 1, 248, rules);
     if (selected.entry.norad == 0) {
         text(out, 308, 73, "NO OBJECTS", pale, 2);
@@ -645,15 +645,34 @@ void Ui::resetPass() {
     previewPoint_ = -1;
 }
 
+GlobeCentre globeDirection(Position position) {
+    return {std::atan2(position.z, std::hypot(position.x, position.y)) / radians,
+            std::atan2(position.y, position.x) / radians};
+}
+
+GlobeCentre Ui::globeCentre(const Scene& scene) const {
+    if (rotating_) return rotationCentre_;
+    if (scene.sky.name.empty()) {
+        const auto selected = selectedObject(scene, selectedNorad_);
+        if (selected.object) return globeDirection(selected.object->position);
+    }
+    if (!scene.observer.empty()) return {float(scene.observerLatitude), float(scene.observerLongitude)};
+    return rotationCentre_;
+}
+
 bool Ui::animate(uint32_t nowMs, bool pulseMarker) {
     constexpr uint32_t frameMs = 100;
     constexpr float degreesPerMs = 360.f / (3 * 60 * 1000);
     const auto elapsed = nowMs - lastAnimation_;
     if (elapsed < frameMs) return false;
     lastAnimation_ = nowMs;
-    if (!held_)
-        globeLongitude_ = std::fmod(globeLongitude_ + std::min(elapsed, 1000u) * degreesPerMs, 360.f);
-    return globePage() && (!held_ || pulseMarker);
+    if (rotating_) {
+        const float timeStep = std::min(elapsed, 1000u);
+        rotationCentre_.longitude = std::fmod(rotationCentre_.longitude + timeStep * degreesPerMs, 360.f);
+        const float tiltStep = timeStep * 0.005f;
+        rotationCentre_.latitude += std::clamp(20.f - rotationCentre_.latitude, -tiltStep, tiltStep);
+    }
+    return globePage() && (rotating_ || pulseMarker);
 }
 
 const Pass* Ui::chartPass(const Scene& scene, int64_t nowUtc) const {
@@ -676,7 +695,8 @@ const char* Ui::pageName() const {
 void Ui::input(Action action, const Scene& scene, int64_t nowUtc) {
     switch (action) {
     case Action::home:
-        if (globePage() && !scene.observer.empty()) globeLongitude_ = scene.observerLongitude;
+        if (globePage() && rotating_ && !scene.observer.empty())
+            rotationCentre_ = {float(scene.observerLatitude), float(scene.observerLongitude)};
         catalogue_ = Catalogue::closed;
         view_ = View::earth;
         previewPoint_ = -1;
@@ -700,12 +720,13 @@ void Ui::input(Action action, const Scene& scene, int64_t nowUtc) {
     case Action::next:
         turn(action == Action::next, scene, nowUtc);
         break;
-    case Action::toggleGrid: grid_ = !grid_; break;
-    case Action::toggleHold: held_ = !held_; break;
-    case Action::gridOn: grid_ = true; break;
-    case Action::gridOff: grid_ = false; break;
-    case Action::holdOn: held_ = true; break;
-    case Action::holdOff: held_ = false; break;
+    case Action::rotateOn:
+        rotationCentre_ = globeCentre(scene);
+        rotating_ = true;
+        break;
+    case Action::rotateOff:
+        rotating_ = false;
+        break;
     }
 }
 
@@ -783,12 +804,13 @@ void Ui::draw(Surface& out, const Scene& scene, int64_t nowUtc) const {
         const auto ramp = std::min(phase, 2 * halfPulseMs - phase);
         const int pulseRadius = 6 + 6 * ramp / halfPulseMs;
         text(out, 12, 10, "ORBIT / EARTH", green, 2);
-        if (held_) text(out, 335, 15, "HOLD", amber);
+        if (!rotating_) text(out, 335, 15, "FOLLOW", amber);
+        const auto centre = globeCentre(scene);
         if (sky) {
-            globe(out, scene, nullptr, grid_, globeLongitude_, nowUtc, pulseRadius);
+            globe(out, scene, nullptr, centre, nowUtc, pulseRadius);
             skyReadout(out, scene, false);
         } else {
-            earth(out, scene, selected, grid_, globeLongitude_, nowUtc, pulseRadius);
+            earth(out, scene, selected, centre, nowUtc, pulseRadius);
         }
         text(out, 12, 309, "VIEW PAGE  /  SELECT CATALOGUE  /  HOLD SELECT FAVOURITE", green);
     } else if (view_ == View::details) {

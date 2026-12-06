@@ -118,8 +118,14 @@ struct Scene {
 
 enum class Action {
     previous, next, push, back, viewPrevious, viewNext, home,
-    toggleHold, toggleGrid, holdOn, holdOff, gridOn, gridOff
+    rotateOn, rotateOff
 };
+
+struct GlobeCentre {
+    float latitude, longitude;
+};
+
+GlobeCentre globeDirection(Position position);
 
 class Ui {
 public:
@@ -129,9 +135,8 @@ public:
     const Pass* chartPass(const Scene& scene, int64_t nowUtc) const;
     bool globePage() const { return view_ == View::earth && catalogue_ == Catalogue::closed; }
     const char* pageName() const;
-    float longitude() const { return globeLongitude_; }
-    bool holding() const { return held_; }
-    bool gridEnabled() const { return grid_; }
+    GlobeCentre globeCentre(const Scene& scene) const;
+    bool rotating() const { return rotating_; }
     bool browsing(std::size_t& category, std::size_t& row) const {
         if (catalogue_ != Catalogue::targets) return false;
         category = category_;
@@ -156,10 +161,9 @@ private:
     std::size_t selectedPass_ = 0;
     int chart_ = 0;
     int previewPoint_ = -1;
-    float globeLongitude_ = 8;
+    GlobeCentre rotationCentre_{20, 8};
     uint32_t lastAnimation_{};
-    bool grid_ = true;
-    bool held_ = false;
+    bool rotating_ = true;
 };
 
 } // namespace orbit
