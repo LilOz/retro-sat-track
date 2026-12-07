@@ -31,15 +31,6 @@ void makeOrbit(Object& object, float node, float phase) {
         const float angle = 360.f * i / object.orbitCount;
         object.orbit[i] = samplePosition(node, object.elements.inclinationDegrees, angle, radius);
     }
-    constexpr float siderealDayMinutes = 1436;
-    auto& track = object.groundTrack;
-    for (std::size_t i = 0; i < track.points.size(); ++i) {
-        const float fraction = float(int(i) - int(groundTrackNow)) / (track.points.size() - 1);
-        const float nodeShift = 360 * fraction * object.elements.periodMinutes / siderealDayMinutes;
-        track.points[i] = samplePosition(node - nodeShift, object.elements.inclinationDegrees,
-                                         phase + 360 * fraction, radius);
-    }
-    track.valid = true;
 }
 
 constexpr int64_t utc(int hours, int minutes, int seconds) {

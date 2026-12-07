@@ -12,7 +12,6 @@ class OrbitModel {
 public:
     bool select(const Elements& elements);
     bool update(Object& object, int64_t utc, const Observer& observer);
-    void sampleGroundTrack(GroundTrack& track, int64_t utc);
     bool tracePass(const Pass& pass, PassTrace& trace);
     // Each step advances a bounded chunk of the 48-hour geometric pass search.
     void startForecast(Object& object, int64_t utc, const Observer& observer);

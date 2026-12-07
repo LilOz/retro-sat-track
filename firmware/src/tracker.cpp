@@ -12,17 +12,19 @@
 namespace orbit {
 namespace {
 constexpr int64_t earliestUtc = 1704067200; // 2024-01-01
-constexpr uint32_t skyGroup = UINT32_MAX;
-static_assert(std::size(groups) + skyCategoryCount <= maxCategories);
+static_assert(std::size(groups) <= maxCategories);
 }
 
 void Tracker::begin() {
     settings_.begin("orbit-tracker", false);
     if (settings_.isKey("favourites") && settings_.getBytesLength("favourites") == sizeof favorites_)
         settings_.getBytes("favourites", favorites_.data(), sizeof favorites_);
+    // Reclaim favourite slots used by sky targets on older firmware.
+    for (auto& target : favorites_) {
+        if ((target >> 32) >= std::size(groups)) target = 0;
+    }
     const uint64_t saved = settings_.getULong64("target", 25544);
-    if ((saved >> 32) < std::size(groups) ||
-        ((saved >> 32) == skyGroup && !skyName(static_cast<uint32_t>(saved)).empty())) {
+    if ((saved >> 32) < std::size(groups)) {
         selectedGroup_ = saved >> 32;
         selectedId_ = static_cast<uint32_t>(saved);
     }
@@ -31,23 +33,21 @@ void Tracker::begin() {
     scene_.observer = observer_.configured ? "LOCAL" : "";
     scene_.observerLatitude = observer_.latitude;
     scene_.observerLongitude = observer_.longitude;
-    scene_.categoryCount = skyCategoryCount + std::size(groups);
-    populateSkyCatalog(scene_);
+    scene_.categoryCount = std::size(groups);
     catalogReady_ = startCatalog();
     Serial.println(catalogReady_ ? "Catalogue storage and downloader ready" : "Catalogue storage or downloader unavailable");
     for (size_t i = 0; i < std::size(groups); ++i) {
-        scene_.categories[skyCategoryCount + i].name = groups[i].label;
+        scene_.categories[i].name = groups[i].label;
         reload(i);
     }
-    if (selectedGroup_ == skyGroup) selectSky(selectedId_);
 }
 
 void Tracker::loadPage(size_t group, size_t row) {
-    auto& category = scene_.categories[skyCategoryCount + group];
+    auto& category = scene_.categories[group];
     const size_t total = category.totalEntries;
     if (!total) return;
     if (pageGroup_ != group) {
-        if (pageGroup_ < std::size(groups)) scene_.categories[skyCategoryCount + pageGroup_].entryCount = 0;
+        if (pageGroup_ < std::size(groups)) scene_.categories[pageGroup_].entryCount = 0;
         pageGroup_ = group;
     }
     row = std::min(row, total - 1);
@@ -66,7 +66,6 @@ void Tracker::loadPage(size_t group, size_t row) {
 }
 
 void Tracker::select(size_t group, const Elements& elements) {
-    scene_.sky = {};
     selected_ = model_.select(elements);
     selectedGroup_ = group;
     selectedId_ = elements.id;
@@ -75,7 +74,6 @@ void Tracker::select(size_t group, const Elements& elements) {
     scene_.objects[0] = {};
     scene_.passTrace = {};
     forecastUtc_ = 0;
-    groundUtc_ = 0;
     saveSelection();
     Serial.printf("Selected %s, NORAD %" PRIu32 "%s\n", elements.name, elements.id,
                   selected_ ? "" : " (SGP4 initialization failed)");
@@ -93,22 +91,8 @@ void Tracker::saveSelection() {
     scene_.favorite = std::find(favorites_.begin(), favorites_.end(), target) != favorites_.end();
 }
 
-void Tracker::selectSky(size_t id) {
-    selectedGroup_ = skyGroup;
-    selectedId_ = id;
-    selected_ = true;
-    scene_.objectCount = 0;
-    scene_.sky = {};
-    scene_.passTrace = {};
-    ui_.resetPass();
-    scene_.sky.name = skyName(id);
-    saveSelection();
-    if (validTime_) updateTelemetry();
-    dirty_ = true;
-}
-
 bool Tracker::findSatellite(size_t group, uint32_t id, Elements& elements) {
-    const size_t total = scene_.categories[skyCategoryCount + group].totalEntries;
+    const size_t total = scene_.categories[group].totalEntries;
     for (size_t offset = 0; offset < total; offset += page_.size()) {
         const auto count = readElements(group, offset, page_.data(), page_.size());
         if (!count) break;
@@ -153,10 +137,6 @@ void Tracker::cycleFavorite(bool forward) {
         if (!target || target == targetKey()) continue;
         const auto group = target >> 32;
         const auto id = static_cast<uint32_t>(target);
-        if (group == skyGroup && !skyName(id).empty()) {
-            selectSky(id);
-            return;
-        }
         Elements elements{};
         if (group < std::size(groups) && findSatellite(group, id, elements)) {
             select(group, elements);
@@ -166,11 +146,11 @@ void Tracker::cycleFavorite(bool forward) {
 }
 
 void Tracker::reload(size_t group) {
-    auto& category = scene_.categories[skyCategoryCount + group];
+    auto& category = scene_.categories[group];
     category.totalEntries = catalogInfo(group).count;
     category.entryCount = 0;
     size_t browsingGroup, row = 0;
-    if (ui_.browsing(browsingGroup, row) && browsingGroup == skyCategoryCount + group)
+    if (ui_.browsing(browsingGroup, row) && browsingGroup == group)
         loadPage(group, row);
     if (group == selectedGroup_ && category.totalEntries) {
         Elements elements{};
@@ -190,15 +170,10 @@ void Tracker::navigate(Action action) {
     ui_.input(action, scene_, utc_);
     if (choosing && scene_.categories[category].totalEntries) {
         row = std::min(row, scene_.categories[category].totalEntries - 1);
-        if (category < skyCategoryCount) selectSky(skyId(category, row));
-        else {
-            const auto group = category - skyCategoryCount;
-            Elements e{};
-            if (readElements(group, row, &e, 1)) select(group, e);
-        }
+        Elements e{};
+        if (readElements(category, row, &e, 1)) select(category, e);
     }
-    if (ui_.browsing(category, row) && category >= skyCategoryCount)
-        loadPage(category - skyCategoryCount, row);
+    if (ui_.browsing(category, row)) loadPage(category, row);
     dirty_ = true;
 }
 
@@ -215,11 +190,6 @@ void Tracker::setObserver(const Observer& observer) {
 }
 
 void Tracker::updateTelemetry() {
-    if (selectedGroup_ == skyGroup) {
-        const bool ready = observeSky(selectedId_, utc_, observer_, scene_.sky);
-        setLabel(ready ? "SKY" : observer_.configured ? "SKY ERR" : "SET SITE");
-        return;
-    }
     auto& object = scene_.objects[0];
     if (!model_.update(object, utc_, observer_)) {
         scene_.objectCount = 0;
@@ -244,16 +214,6 @@ void Tracker::updatePassTrace() {
     if (model_.tracePass(*pass, scene_.passTrace)) dirty_ = true;
 }
 
-void Tracker::updateGroundTrack() {
-    if (!ui_.showingGround() || !ui_.globePage() || !scene_.objectCount) return;
-    constexpr int64_t refreshSeconds = 10;
-    if (utc_ >= groundUtc_ && utc_ - groundUtc_ < refreshSeconds) return;
-    auto& track = scene_.objects[0].groundTrack;
-    model_.sampleGroundTrack(track, utc_);
-    groundUtc_ = utc_;
-    dirty_ = true;
-}
-
 void Tracker::setLabel(std::string_view label) {
     if (scene_.sourceLabel == label) return;
     scene_.sourceLabel = label;
@@ -274,9 +234,7 @@ bool Tracker::tick() {
 
     size_t group, row;
     while (catalogChanged(group)) reload(group);
-    size_t category;
-    group = selectedGroup_;
-    if (ui_.browsing(category, row)) group = category < skyCategoryCount ? skyGroup : category - skyCategoryCount;
+    if (!ui_.browsing(group, row)) group = selectedGroup_;
     const uint32_t ms = millis();
     if (ui_.animate(ms, scene_.objectCount > 0)) dirty_ = true;
     if (group < std::size(groups) && catalogReady_ && connected_ && validTime_ &&
@@ -286,7 +244,7 @@ bool Tracker::tick() {
         lastRequest_ = ms;
     }
 
-    if (!catalogReady_ && selectedGroup_ != skyGroup) setLabel("STORAGE");
+    if (!catalogReady_) setLabel("STORAGE");
     else if (!selected_ || !validTime_)
         setLabel(!connected_ ? "NO WIFI" : !validTime_ ? "CLOCK" : catalogHttpError() ? "HTTP ERR" :
                  model_.elements().id ? "SGP4 ERR" : "NO DATA");
@@ -308,7 +266,6 @@ bool Tracker::tick() {
         dirty_ = true;
     }
     updatePassTrace();
-    updateGroundTrack();
     const bool draw = dirty_;
     dirty_ = false;
     return draw;
@@ -323,28 +280,16 @@ void Tracker::status() const {
     const bool traceReady = pass && scene_.passTrace.riseUtc == pass->riseUtc &&
                             scene_.passTrace.durationSeconds == pass->durationSeconds;
     const auto centre = ui_.globeCentre(scene_);
-    Serial.printf("UI %s | globe lat %.2f lon %.2f | ROTATE %s | PATH %s | chart %s\n",
+    Serial.printf("UI %s | globe lat %.2f lon %.2f | ROTATE %s | ZOOM %s | chart %s\n",
                   ui_.pageName(), centre.latitude, centre.longitude,
-                  ui_.rotating() ? "on" : "off", ui_.showingGround() ? "GROUND" : "ORBIT", traceReady ? "ready" : "-");
-    if (!scene_.sky.name.empty()) {
-        const auto& sky = scene_.sky;
-        Serial.printf("Sky %.*s", int(sky.name.size()), sky.name.data());
-        if (sky.ready) Serial.printf(" | az %.2f deg | el %.2f deg | %.3f %.*s",
-            sky.azimuth, sky.elevation, sky.distance, int(sky.distanceUnit.size()), sky.distanceUnit.data());
-        Serial.println();
-    } else if (scene_.objectCount) {
+                  ui_.rotating() ? "on" : "off", ui_.wideZoom() ? "WIDE" : "CLOSE", traceReady ? "ready" : "-");
+    if (scene_.objectCount) {
         const auto& obj = scene_.objects[0];
         Serial.printf("NORAD %" PRIu32 " %.*s | %.1f km | %.3f km/s | %u passes\n",
             obj.norad, int(obj.name.size()), obj.name.data(), obj.altitudeKm, obj.speedKmPerSecond,
             unsigned(obj.passCount));
         const auto direction = globeDirection(obj.position);
         Serial.printf("Satellite direction lat %.2f lon %.2f\n", direction.latitude, direction.longitude);
-        if (ui_.showingGround() && obj.groundTrack.valid) {
-            const auto from = globeDirection(obj.groundTrack.points.front());
-            const auto to = globeDirection(obj.groundTrack.points.back());
-            Serial.printf("Ground track | start %.2f %.2f | end %.2f %.2f\n",
-                          from.latitude, from.longitude, to.latitude, to.longitude);
-        }
         if (obj.apsidesValid) Serial.printf("APOGEE %.1f km | PERIGEE %.1f km\n", obj.apogeeKm, obj.perigeeKm);
     }
 }

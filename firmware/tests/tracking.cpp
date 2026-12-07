@@ -1,11 +1,59 @@
 #include "elements.hpp"
 #include "orbit_model.hpp"
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstring>
+#include <vector>
+
+namespace {
+struct Drawing : orbit::Surface {
+    using Shape = std::array<int, 4>;
+    std::vector<Shape> lines, fills;
+
+    void line(int x1, int y1, int x2, int y2, orbit::Color) override {
+        lines.push_back({x1, y1, x2, y2});
+    }
+    void fillRect(int x, int y, int w, int h, orbit::Color) override {
+        fills.push_back({x, y, w, h});
+    }
+};
+
+void checkOrbitZoom() {
+    orbit::Scene scene;
+    scene.observer = "LOCAL";
+    scene.objectCount = 1;
+    auto& object = scene.objects[0];
+    // View an eccentric equatorial orbit edge-on, with both apsides on the limb.
+    object.position = {0, 1.2f, 0};
+    object.orbit = {object.position, orbit::Position{2, 0, 0},
+                    orbit::Position{0, -6.1f, 0}, orbit::Position{-2, 0, 0}};
+    object.orbitCount = 4;
+    orbit::Ui ui;
+    ui.input(orbit::Action::home, scene, 0); // centre on (0, 0)
+    auto check = [&](int earthRadius, int perigee, int apogee) {
+        Drawing drawing;
+        ui.draw(drawing, scene, 0);
+        constexpr int x = 144, y = 166;
+        auto contains = [](const auto& shapes, Drawing::Shape shape) {
+            return std::find(shapes.begin(), shapes.end(), shape) != shapes.end();
+        };
+        assert(contains(drawing.fills, {x - earthRadius, y, 2 * earthRadius + 1, 1}));
+        assert(contains(drawing.lines, {x + perigee, y, x, y}));
+        assert(contains(drawing.lines, {x, y, x - apogee, y}));
+        assert(contains(drawing.fills, {x + perigee - 2, y, 5, 1})); // beacon centre
+    };
+    check(122, 122, 122);
+    ui.input(orbit::Action::zoomWide, scene, 0);
+    check(20, 24, 122);
+    ui.input(orbit::Action::zoomClose, scene, 0);
+    check(122, 122, 122);
+}
+} // namespace
 
 // Independent Skyfield reference for the CelesTrak Stations record of 2026-12-03.
 int main() {
+    checkOrbitZoom();
     char header[] = "NORAD_CAT_ID,OBJECT_NAME,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,"
                     "RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,BSTAR";
     char iss[] = "25544,ISS (ZARYA),2026-12-03T21:48:28.371744,15.49704486,.00073722,"
@@ -38,10 +86,6 @@ int main() {
     };
     assert(distance(object.orbit.back(), object.orbit.front()) <
            1.05f * distance(object.orbit.front(), object.orbit[1]));
-    model.sampleGroundTrack(object.groundTrack, utc);
-    assert(object.groundTrack.valid);
-    assert(distance(object.position, object.groundTrack.points[orbit::groundTrackNow]) < 0.00001f);
-    assert(distance(object.groundTrack.points.front(), object.groundTrack.points.back()) > 0.15f);
     model.startForecast(object, utc, observer);
     while (model.forecasting()) model.advanceForecast(object);
     assert(object.passCount > 0);
@@ -68,8 +112,8 @@ int main() {
     assert(std::abs(ui.globeCentre(scene).longitude - 8.6f) < 0.001f);
     ui.input(Action::viewPush, scene, utc);
     assert(!ui.rotating());
-    ui.input(Action::showGround, scene, utc);
-    assert(ui.showingGround() && !ui.rotating());
+    ui.input(Action::zoomWide, scene, utc);
+    assert(ui.wideZoom() && !ui.rotating());
     scene.objects[0].position = {0, 1, 1};
     assert(std::abs(ui.globeCentre(scene).latitude - 45) < 0.001f);
     assert(std::abs(ui.globeCentre(scene).longitude - 90) < 0.001f);
@@ -85,9 +129,9 @@ int main() {
     scene.objects[0].position = object.position;
     const auto followed = ui.globeCentre(scene);
     ui.input(Action::viewPush, scene, utc);
-    assert(ui.showingGround() && ui.rotating());
-    ui.input(Action::showOrbit, scene, utc);
-    assert(!ui.showingGround() && ui.rotating());
+    assert(ui.wideZoom() && ui.rotating());
+    ui.input(Action::zoomClose, scene, utc);
+    assert(!ui.wideZoom() && ui.rotating());
     assert(std::abs(ui.globeCentre(scene).longitude - followed.longitude) < 0.001f);
     assert(ui.animate(950, true));
     assert(std::abs(ui.globeCentre(scene).longitude - followed.longitude - 0.6f) < 0.001f);

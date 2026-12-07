@@ -11,11 +11,9 @@ inline constexpr int width = 480;
 inline constexpr int height = 320;
 inline constexpr std::size_t maxObjects = 5;
 inline constexpr std::size_t maxOrbitPoints = 48;
-inline constexpr std::size_t groundTrackPoints = 49;
-inline constexpr std::size_t groundTrackNow = groundTrackPoints / 2;
 inline constexpr std::size_t maxPasses = 8;
 inline constexpr std::size_t passSamples = 31;
-inline constexpr std::size_t maxCategories = 22;
+inline constexpr std::size_t maxCategories = 20;
 inline constexpr std::size_t maxEntriesPerCategory = 32;
 
 using Color = uint16_t; // RGB565
@@ -58,11 +56,6 @@ struct OrbitalParameters {
     float argumentOfPerigeeDegrees{};
 };
 
-struct GroundTrack {
-    std::array<Position, groundTrackPoints> points{};
-    bool valid{};
-};
-
 struct Object {
     uint32_t norad{};
     std::string_view name;
@@ -79,7 +72,6 @@ struct Object {
     std::size_t passCount{};
     float apogeeKm{}, perigeeKm{};
     bool apsidesValid{};
-    GroundTrack groundTrack{};
 };
 
 struct CatalogEntry {
@@ -99,14 +91,6 @@ struct Category {
     }
 };
 
-struct SkyPosition {
-    std::string_view name;
-    double azimuth{}, elevation{}, rightAscensionHours{}, declination{};
-    double distance{};
-    std::string_view distanceUnit;
-    bool ready{};
-};
-
 struct Scene {
     std::string_view observer;
     std::string_view sourceLabel;
@@ -116,7 +100,6 @@ struct Scene {
     std::array<Category, maxCategories> categories{};
     std::size_t categoryCount{};
     bool passPredictionsAvailable{true};
-    SkyPosition sky;
     Position sun{};
     double observerLatitude{}, observerLongitude{};
     PassTrace passTrace{};
@@ -126,7 +109,7 @@ struct Scene {
 
 enum class Action {
     previous, next, push, back, viewPrevious, viewNext, viewPush, home,
-    rotateOn, rotateOff, showOrbit, showGround
+    rotateOn, rotateOff, zoomClose, zoomWide
 };
 
 struct GlobeCentre {
@@ -145,7 +128,7 @@ public:
     const char* pageName() const;
     GlobeCentre globeCentre(const Scene& scene) const;
     bool rotating() const { return rotating_; }
-    bool showingGround() const { return showingGround_; }
+    bool wideZoom() const { return wideZoom_; }
     bool browsing(std::size_t& category, std::size_t& row) const {
         if (catalogue_ != Catalogue::targets) return false;
         category = category_;
@@ -174,7 +157,7 @@ private:
     GlobeCentre rotationCentre_{20, 8};
     uint32_t lastAnimation_{};
     bool rotating_ = true;
-    bool showingGround_ = false;
+    bool wideZoom_ = false;
 };
 
 } // namespace orbit
