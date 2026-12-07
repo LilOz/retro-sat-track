@@ -1,5 +1,9 @@
 # Enclosure files
 
+The [six-AA enclosure](six-alkaline-aa/README.md) includes the editable Fusion assembly, STEP models, print files and fit checks for the bottom battery hatch and Mini-360 buck converter.
+
+## Original USB enclosure
+
 | Download | Contents |
 | --- | --- |
 | [ORBIT Fusion model](ORBIT.f3d) | Editable assembly with the shell and rear cover visible |
