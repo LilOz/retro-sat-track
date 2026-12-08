@@ -1,6 +1,6 @@
 from pathlib import Path
 import struct, collections, json, math
-root=Path('orbit-enclosure')
+root=Path(__file__).resolve().parent/'compact'
 results=[]
 for path in sorted(root.glob('*.stl')):
  data=path.read_bytes(); count=struct.unpack_from('<I',data,80)[0]
@@ -17,6 +17,5 @@ for path in sorted(root.glob('*.stl')):
  dims=[round(max(p[j] for p in xyz)-min(p[j] for p in xyz),3) for j in range(3)]
  assert all(v<=256 for v in dims),dims
  results.append({'file':path.name,'triangles':count,'nonmanifold_edges':bad,'size_mm':dims,'volume_mm3':round(abs(volume),2)})
-assert len(results)==6
-(root/'mesh-validation.json').write_text(json.dumps(results,indent=2)+'\n',encoding='utf-8')
+assert len(results)==7
 print(json.dumps(results))
