@@ -1,6 +1,6 @@
 # ORBIT satellite tracker
 
-ORBIT tracks artificial satellites on an ESP32-S3 with a 480×320 MSP3525/ST7796U display and two push encoders. The board downloads satellite elements directly from CelesTrak over verified HTTPS, synchronizes UTC via NTP, and calculates satellite positions and passes locally. After setup, a USB power supply is sufficient.
+ORBIT tracks artificial satellites on an ESP32-S3 with a 480×320 MSP3525/ST7796U display and two push encoders. The board downloads satellite elements directly from CelesTrak over verified HTTPS, synchronizes UTC via NTP, and calculates satellite positions and passes locally. For the portable build, use the six-AA ORBIT Compact enclosure. [Enclosure and fasteners](hardware/cad/enclosure/compact/README.md)
 
 ## Windows setup
 
@@ -117,7 +117,7 @@ The home page shows Earth with its latitude and longitude grid always on. UTC se
 | **SELECT encoder in the catalogue** | Turn to browse, press to open a group or choose an object, and hold to go back. The tracker restores the selected object after restart. |
 | **SELECT encoder on Next Pass** | Turn to choose a pass. Press to cycle List, Sky Compass, and Elevation. Hold from a chart to enter or leave time preview. Turn in preview to scrub, then press to return to the chart. |
 | **ZOOM toggle** | Both positions show the closed orbital path with a dim far side. CLOSE keeps the large globe and shows the orbit on its surface. WIDE uses the same scale for Earth, the orbit and the satellite marker. It fits the full orbit so you can see how the altitude varies between perigee and apogee. |
-| **POWER toggle** | Opens or closes the shared 5 V supply to the ESP32 and TFT. See the [power wiring guide](hardware/ASSEMBLY.md#power-toggle). |
+| **POWER toggle** | Switches battery power to the regulator. See the [power wiring guide](hardware/ASSEMBLY.md#power-toggle). |
 
 The serial commands `view next`, `view prev`, `view press`, and `home` mirror VIEW, including its long press. Commands `next`, `prev`, `push`, and `back` mirror SELECT. Use `rotate on` and `rotate off` to set the camera directly, or `zoom close` and `zoom wide` to set the globe zoom until the physical toggle moves. Use `inputs` to read the toggle and raw encoder levels. `encoder 2` and `encoder 4` set both encoders' transitions per detent for the session.
 
@@ -137,10 +137,10 @@ The board streams the selected group's GP CSV into flash and pages the picker th
 | VIEW encoder A / B / push | GPIO 4 / 5 / 6 |
 | SELECT encoder A / B / push | GPIO 16 / 17 / 18 |
 | ZOOM toggle | GPIO 7, switch to GND |
-| POWER toggle | In series with the single 5 V supply, upstream of the ESP32 and TFT |
-| Display VCC / GND | USB-derived 5 V rail / common GND on the tested module |
+| POWER toggle | In series with battery positive, upstream of the Mini-360 |
+| Display VCC / GND | Regulated 5 V rail / common GND |
 
-The encoder commons, encoder push returns, and ZOOM return go to ground. The firmware enables internal pull-ups and selects WIDE when the switch is closed and CLOSE when open. [Assembly](hardware/ASSEMBLY.md) · [Enclosure and print files](hardware/cad/enclosure/)
+The encoder commons, encoder push returns, and ZOOM return go to ground. The firmware enables internal pull-ups and selects WIDE when the switch is closed and CLOSE when open. [Assembly](hardware/ASSEMBLY.md) · [Compact enclosure and print files](hardware/cad/enclosure/compact/README.md)
 
 ## Development checks
 
