@@ -1,5 +1,7 @@
 # Enclosure files
 
+The [ORBIT Compact enclosure](compact/README.md) has a 120 × 145 × 76 mm body and its own seven-part print set for the stacked six-AA holder.
+
 The [six-AA enclosure](six-alkaline-aa/README.md) includes the editable Fusion assembly, STEP models, print files and fit checks for the bottom battery hatch and Mini-360 buck converter.
 
 ## Original USB enclosure
